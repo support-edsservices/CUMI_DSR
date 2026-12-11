@@ -47,6 +47,21 @@ DB_TABLES = {
     "shipment_audit": "shipment_audit",
     "invoice_payments": "invoice_payments",
     "material_id_master": "materialIDMaster",
+    # Import Register (14 tables linked by ShipmentNo)
+    "register_shipment": "Shipment",
+    "register_purchase_order": "PurchaseOrder",
+    "register_proforma_invoice": "ProformaInvoice",
+    "register_commercial_invoice": "CommercialInvoice",
+    "register_bill_of_entry": "BillOfEntry",
+    "register_transport": "Transport",
+    "register_payment_bank": "PaymentBank",
+    "register_bank_details": "BankDetails",
+    "register_grn_documents": "GRNDocuments",
+    "register_letter_of_credit": "LetterOfCredit",
+    "register_freight": "Freight",
+    "register_epcg": "EPCG",
+    "register_scrip_details": "ScripDetails",
+    "register_cha_agent": "CHAAgent",
 }
 DB_VIEWS = {
     "shipment_overview": "v_shipment_overview",
@@ -59,6 +74,31 @@ for object_group in (DB_TABLES, DB_VIEWS, DB_PROCEDURES):
     for object_name in object_group.values():
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", object_name):
             raise RuntimeError("Database object names must be valid MySQL identifiers")
+
+# Import Register table-to-column definitions (keyed by API/schema section name)
+REGISTER_TABLES: dict[str, dict[str, object]] = {
+    section: {"table": DB_TABLES[db_key], "columns": [*cols.split(), "AttachmentLink"]}
+    for section, (db_key, cols) in {
+        "Shipment": ("register_shipment", "Category Div Status"),
+        "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA"),
+        "ProformaInvoice": ("register_proforma_invoice", "ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted"),
+        "CommercialInvoice": ("register_commercial_invoice", "CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays"),
+        "BillOfEntry": ("register_bill_of_entry", "BOENumber BOEDate DutyType DutyTypeDate CommunicateToAccounts CommunicatedDate DutyChallanNo DutyValue PaidDate Port BOECurrency BOEValue"),
+        "Transport": ("register_transport", "BL_MAWBNo BL_MAWBDate HBL_HAWBNo HBL_HAWBDate ShipmentMode FreightForwarderName VesselFlightName Liner PortOfDispatch PortOfDelivery"),
+        "PaymentBank": ("register_payment_bank", "PaymentWorkflowNo PaymentWorkflowDate"),
+        "BankDetails": ("register_bank_details", "BankAccNo IBANNo Swift BOAIdNo BOADate BOAValue BOACurrency RemittanceNo RemittanceDate RemittanceValue"),
+        "GRNDocuments": ("register_grn_documents", "GRNNumber GRNDate CargoClearanceNo CargoClearanceDate GRNValueInPOCurr SupplierOrigInvoiceReceipt SupplierCOAReceipt FTAApplicable FTAReceipt SupplierInvoiceReceivedDate CourierName CourierDocNumber CourierDocDate"),
+        "LetterOfCredit": ("register_letter_of_credit", "LCRequestDate LCDraftDate LCReleaseDate LCOpeningCharges AmendmentCharges"),
+        "Freight": ("register_freight", "ImportFreightCharges"),
+        "EPCG": ("register_epcg", "EPCGNo EPCGDate EPCGValue UsageValue UsageDate"),
+        "ScripDetails": ("register_scrip_details", "ScripNo ScripValue ScripPort UsageDate UsageValue"),
+        "CHAAgent": ("register_cha_agent", "CHAAgentName CHAAgentVendorCode ClearingCharges DeliveryOrderCharges CFS_AAICharges ImportDutyCharges LocalTransportCharges Storage Demurrage Detention"),
+    }.items()
+}
+for _cfg in REGISTER_TABLES.values():
+    for _col in _cfg["columns"]:
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", _col):
+            raise RuntimeError("Register column names must be valid MySQL identifiers")
 
 _docs_root = Path(os.getenv("DOCS_ROOT", str(BASE_DIR / "docs")))
 if not _docs_root.is_absolute():

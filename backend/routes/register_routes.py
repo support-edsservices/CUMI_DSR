@@ -1,39 +1,40 @@
 # File: backend/routes/register_routes.py
 import logging
+import re
+import uuid
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 import mysql.connector
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
+from fastapi.responses import FileResponse
 
 from config.db_config import get_connection
-from config.settings import MASTER_DB
+from config.settings import DB_TABLES, DOCS_ROOT, MASTER_DB, MAX_UPLOAD_BYTES, REGISTER_TABLES
 from routes.shipment_routes import require_writer
 from utils.auth_helper import get_current_user
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/register", tags=["Import Register"])
 
-# Only these table and column names ever reach SQL.
-TABLES = {name: cols.split() for name, cols in {
-    "Shipment": "Category Div Status",
-    "PurchaseOrder": "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA",
-    "ProformaInvoice": "ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted",
-    "CommercialInvoice": "CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays",
-    "BillOfEntry": "BOENumber BOEDate DutyType DutyTypeDate CommunicateToAccounts CommunicatedDate DutyChallanNo DutyValue PaidDate Port BOECurrency BOEValue",
-    "Transport": "BL_MAWBNo BL_MAWBDate HBL_HAWBNo HBL_HAWBDate ShipmentMode FreightForwarderName VesselFlightName Liner PortOfDispatch PortOfDelivery",
-    "PaymentBank": "PaymentWorkflowNo PaymentWorkflowDate",
-    "BankDetails": "BankAccNo IBANNo Swift BOAIdNo BOADate BOAValue BOACurrency RemittanceNo RemittanceDate RemittanceValue",
-    "GRNDocuments": "GRNNumber GRNDate CargoClearanceNo CargoClearanceDate GRNValueInPOCurr SupplierOrigInvoiceReceipt SupplierCOAReceipt FTAApplicable FTAReceipt SupplierInvoiceReceivedDate CourierName CourierDocNumber CourierDocDate",
-    "LetterOfCredit": "LCRequestDate LCDraftDate LCReleaseDate LCOpeningCharges AmendmentCharges",
-    "Freight": "ImportFreightCharges",
-    "EPCG": "EPCGNo EPCGDate EPCGValue UsageValue UsageDate",
-    "ScripDetails": "ScripNo ScripValue ScripPort UsageDate UsageValue",
-    "CHAAgent": "CHAAgentName CHAAgentVendorCode ClearingCharges DeliveryOrderCharges CFS_AAICharges ImportDutyCharges LocalTransportCharges Storage Demurrage Detention",
-}.items()}
-for cols in TABLES.values():
-    cols.append("AttachmentLink")
-
 Payload = dict[str, list[dict[str, Any]]]
+
+
+def _safe_register_path(rel_path: str) -> Path:
+    relative = PurePosixPath(rel_path)
+    if (
+        relative.is_absolute()
+        or not relative.parts
+        or relative.parts[0] != "register"
+        or any(part in {"", ".", ".."} for part in relative.parts)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid attachment path")
+    target = (DOCS_ROOT / Path(*relative.parts)).resolve()
+    try:
+        target.relative_to(DOCS_ROOT)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="Invalid attachment path") from exc
+    return target
 
 
 def _open():
@@ -50,55 +51,113 @@ def _joined(column: str, table: str) -> str:
 
 @router.get("")
 def list_register(_user: dict = Depends(get_current_user)):
+    shipment_tbl = DB_TABLES["register_shipment"]
+    po_tbl = DB_TABLES["register_purchase_order"]
+    ci_tbl = DB_TABLES["register_commercial_invoice"]
+    transport_tbl = DB_TABLES["register_transport"]
+    boe_tbl = DB_TABLES["register_bill_of_entry"]
+    cha_tbl = DB_TABLES["register_cha_agent"]
+    bank_tbl = DB_TABLES["register_bank_details"]
     conn = _open()
     try:
         cur = conn.cursor(dictionary=True)
         cur.execute(f"""
             SELECT s.ShipmentNo, s.Category, s.`Div`, s.Status,
-                   {_joined('PONumber', 'PurchaseOrder')} AS PONumbers,
-                   {_joined('POCreatedDate', 'PurchaseOrder')} AS PODates,
-                   {_joined('VendorName', 'PurchaseOrder')} AS VendorName,
-                   {_joined('CountryOfOrigin', 'PurchaseOrder')} AS Country,
-                   {_joined('PaymentTerms', 'PurchaseOrder')} AS PaymentTerms,
-                   {_joined('CommercialInvoiceNo', 'CommercialInvoice')} AS InvoiceNos,
-                   {_joined('CommercialInvoiceDate', 'CommercialInvoice')} AS InvoiceDates,
-                   {_joined('ShipmentMode', 'Transport')} AS ShipmentMode,
-                   {_joined('PortOfDispatch', 'Transport')} AS PortOfDispatch,
-                   {_joined('BL_MAWBNo', 'Transport')} AS BLNos,
-                   {_joined('BL_MAWBDate', 'Transport')} AS BLDates,
-                   {_joined('BOENumber', 'BillOfEntry')} AS BOENos,
-                   {_joined('BOEDate', 'BillOfEntry')} AS BOEDates,
-                   {_joined('CHAAgentName', 'CHAAgent')} AS CHAName,
-                   (SELECT MIN(POCreatedDate) FROM PurchaseOrder p WHERE p.ShipmentNo = s.ShipmentNo) AS FirstPODate,
-                   (SELECT MIN(DueDateOfPayment) FROM CommercialInvoice c WHERE c.ShipmentNo = s.ShipmentNo) AS DueDate,
-                   EXISTS(SELECT 1 FROM BankDetails b WHERE b.ShipmentNo = s.ShipmentNo AND b.RemittanceDate IS NOT NULL) AS Remitted
-            FROM Shipment s WHERE s.isActive = 1 ORDER BY s.Id DESC
+                   {_joined('PONumber', po_tbl)} AS PONumbers,
+                   {_joined('POCreatedDate', po_tbl)} AS PODates,
+                   {_joined('VendorName', po_tbl)} AS VendorName,
+                   {_joined('CountryOfOrigin', po_tbl)} AS Country,
+                   {_joined('PaymentTerms', po_tbl)} AS PaymentTerms,
+                   {_joined('CommercialInvoiceNo', ci_tbl)} AS InvoiceNos,
+                   {_joined('CommercialInvoiceDate', ci_tbl)} AS InvoiceDates,
+                   {_joined('ShipmentMode', transport_tbl)} AS ShipmentMode,
+                   {_joined('PortOfDispatch', transport_tbl)} AS PortOfDispatch,
+                   {_joined('BL_MAWBNo', transport_tbl)} AS BLNos,
+                   {_joined('BL_MAWBDate', transport_tbl)} AS BLDates,
+                   {_joined('BOENumber', boe_tbl)} AS BOENos,
+                   {_joined('BOEDate', boe_tbl)} AS BOEDates,
+                   {_joined('CHAAgentName', cha_tbl)} AS CHAName,
+                   (SELECT MIN(POCreatedDate) FROM `{po_tbl}` p WHERE p.ShipmentNo = s.ShipmentNo) AS FirstPODate,
+                   (SELECT MIN(DueDateOfPayment) FROM `{ci_tbl}` c WHERE c.ShipmentNo = s.ShipmentNo) AS DueDate,
+                   EXISTS(SELECT 1 FROM `{bank_tbl}` b WHERE b.ShipmentNo = s.ShipmentNo AND b.RemittanceDate IS NOT NULL) AS Remitted
+            FROM `{shipment_tbl}` s WHERE s.isActive = 1 ORDER BY s.Id DESC
         """)
         return cur.fetchall()
     finally:
         conn.close()
 
 
+@router.post("/attachments", status_code=201)
+async def upload_register_attachment(
+    request: Request,
+    section: str = Query(...),
+    shipment_no: str = Query(default="general"),
+    file: UploadFile = File(...),
+    _user: dict = Depends(require_writer),
+):
+    if section not in REGISTER_TABLES:
+        raise HTTPException(422, "Unsupported register section")
+    raw_name = PureWindowsPath(PurePosixPath(file.filename or "document").name).name
+    clean_name = re.sub(r"[^A-Za-z0-9._-]+", "_", re.sub(r"[\x00-\x1f\x7f]", "", raw_name)).strip("._")
+    if not clean_name:
+        clean_name = "document"
+    clean_name = clean_name[:120]
+    safe_no = re.sub(r"[^A-Za-z0-9_-]+", "_", (shipment_no or "").strip()).strip("_")[:30] or "general"
+
+    content = await file.read(MAX_UPLOAD_BYTES + 1)
+    if not content:
+        raise HTTPException(422, "Uploaded file is empty")
+    if len(content) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, f"File exceeds the {MAX_UPLOAD_BYTES}-byte upload limit")
+
+    rel_path = (PurePosixPath("register") / safe_no / section / f"{uuid.uuid4().hex}_{clean_name}").as_posix()
+    target = _safe_register_path(rel_path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    with target.open("xb") as out:
+        out.write(content)
+
+    relative_url = f"/api/register/attachments/{rel_path}"
+    absolute_url = f"{str(request.base_url).rstrip('/')}{relative_url}"
+    return {
+        "relativePath": rel_path,
+        "url": relative_url,
+        "absoluteUrl": absolute_url,
+        "fileName": clean_name,
+    }
+
+
+@router.get("/attachments/{file_path:path}")
+def download_register_attachment(file_path: str, _user: dict = Depends(get_current_user)):
+    target = _safe_register_path(file_path)
+    if not target.is_file():
+        raise HTTPException(404, "Attachment not found")
+    return FileResponse(target, filename=target.name, headers={"X-Content-Type-Options": "nosniff"})
+
+
 @router.get("/{no:path}")
 def get_register(no: str, _user: dict = Depends(get_current_user)):
+    shipment_tbl = DB_TABLES["register_shipment"]
     conn = _open()
     try:
         cur = conn.cursor(dictionary=True)
-        cur.execute("SELECT 1 AS found FROM Shipment WHERE ShipmentNo = %s AND isActive = 1 LIMIT 1", (no,))
+        cur.execute(f"SELECT 1 AS found FROM `{shipment_tbl}` WHERE ShipmentNo = %s AND isActive = 1 LIMIT 1", (no,))
         if not cur.fetchall():
             raise HTTPException(404, "Shipment not found")
         result = {}
-        for table, cols in TABLES.items():
-            names = cols + (["ShipmentNo"] if table == "Shipment" else [])
+        for section, cfg in REGISTER_TABLES.items():
+            table = cfg["table"]
+            cols = cfg["columns"]
+            names = [*cols, "ShipmentNo"] if section == "Shipment" else cols
             select = ", ".join(f"`{c}`" for c in names)
             cur.execute(f"SELECT {select} FROM `{table}` WHERE ShipmentNo = %s ORDER BY Id", (no,))
-            result[table] = cur.fetchall()
+            result[section] = cur.fetchall()
         return result
     finally:
         conn.close()
 
 
 def _save(data: Payload, existing: str | None):
+    shipment_tbl = DB_TABLES["register_shipment"]
     head = (data.get("Shipment") or [{}])[0]
     no = existing or str(head.get("ShipmentNo") or "").strip()
     if not no or len(no) > 30:
@@ -106,27 +165,29 @@ def _save(data: Payload, existing: str | None):
     conn = _open()
     try:
         cur = conn.cursor()
-        cur.execute("SELECT isActive FROM Shipment WHERE ShipmentNo = %s LIMIT 1 FOR UPDATE", (no,))
+        cur.execute(f"SELECT isActive FROM `{shipment_tbl}` WHERE ShipmentNo = %s LIMIT 1 FOR UPDATE", (no,))
         found = cur.fetchone()
         if existing and (not found or not found[0]):
             raise HTTPException(404, "Shipment not found")
         if not existing and found is not None:
             raise HTTPException(409, f"Shipment {no} already exists")
-        for table, cols in TABLES.items():
-            if existing and table == "Shipment":
+        for section, cfg in REGISTER_TABLES.items():
+            table = cfg["table"]
+            cols = cfg["columns"]
+            if existing and section == "Shipment":
                 # update in place so Id and isActive stay as they are
                 values = {c: head.get(c) or None for c in cols}
                 values["Status"] = values["Status"] or "Pending Shipment"
                 sets = ", ".join(f"`{c}` = %s" for c in values)
-                cur.execute(f"UPDATE Shipment SET {sets} WHERE ShipmentNo = %s", [*values.values(), no])
+                cur.execute(f"UPDATE `{table}` SET {sets} WHERE ShipmentNo = %s", [*values.values(), no])
                 continue
             if existing:
                 cur.execute(f"DELETE FROM `{table}` WHERE ShipmentNo = %s", (no,))
-            rows = [head] if table == "Shipment" else data.get(table, [])
+            rows = [head] if section == "Shipment" else data.get(section, [])
             for row in rows:
                 values = {c: row[c] for c in cols if row.get(c) not in (None, "")}
                 # skip blank rows, including an unticked "payment completed"
-                if table != "Shipment" and all(k == "IsPaymentCompleted" and str(v) == "0" for k, v in values.items()):
+                if section != "Shipment" and all(k == "IsPaymentCompleted" and str(v) == "0" for k, v in values.items()):
                     continue
                 values["ShipmentNo"] = no
                 names = ", ".join(f"`{c}`" for c in values)

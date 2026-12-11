@@ -2,7 +2,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, ExternalLink, FileText, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import Tracker from './Tracker';
@@ -20,7 +20,52 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const [loading, setLoading] = useState(!!shipmentNo);
   const [loadFailed, setLoadFailed] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [pendingFiles, setPendingFiles] = useState<Record<string, File>>({});
   const [message, setMessage] = useState({ text: '', error: false });
+
+  const openAttachment = async (url: string) => {
+    try {
+      const res = await fetchWithAuth(url);
+      if (!res.ok) throw new Error('Could not open attachment.');
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      window.open(blobUrl, '_blank', 'noopener,noreferrer');
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+    } catch (e) {
+      setMessage({ text: e instanceof Error ? e.message : 'Could not open attachment.', error: true });
+    }
+  };
+
+  const selectAttachment = (tableName: string, rowIndex: number, file: File) => {
+    setPendingFiles((prev) => ({ ...prev, [`${tableName}-${rowIndex}`]: file }));
+  };
+
+  const clearAttachment = (tableName: string, rowIndex: number) => {
+    setPendingFiles((prev) => {
+      const next = { ...prev };
+      delete next[`${tableName}-${rowIndex}`];
+      return next;
+    });
+    setValue(tableName, rowIndex, 'AttachmentLink', '');
+  };
+
+  const removeRow = (tableName: string, rowIndex: number) => {
+    setData((d) => ({ ...d, [tableName]: d[tableName].filter((_, x) => x !== rowIndex) }));
+    setPendingFiles((prev) => {
+      const next: Record<string, File> = {};
+      const prefix = `${tableName}-`;
+      for (const [k, f] of Object.entries(prev)) {
+        if (!k.startsWith(prefix)) {
+          next[k] = f;
+          continue;
+        }
+        const idx = Number(k.slice(prefix.length));
+        if (idx < rowIndex) next[k] = f;
+        else if (idx > rowIndex) next[`${prefix}${idx - 1}`] = f;
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!shipmentNo) return;
@@ -74,11 +119,39 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       return;
     }
     setBusy(true);
+    setMessage({ text: '', error: false });
     try {
+      const payload: FormData = Object.fromEntries(
+        Object.entries(data).map(([k, rows]) => [k, rows.map((r) => ({ ...r }))])
+      );
+      const pendingEntries = Object.entries(pendingFiles);
+      if (pendingEntries.length) {
+        for (const [key, file] of pendingEntries) {
+          const sep = key.lastIndexOf('-');
+          const tableName = key.slice(0, sep);
+          const rowIndex = Number(key.slice(sep + 1));
+          const form = new window.FormData();
+          form.append('file', file);
+          const upRes = await fetchWithAuth(
+            `${API}/attachments?section=${encodeURIComponent(tableName)}&shipment_no=${encodeURIComponent(no)}`,
+            { method: 'POST', body: form }
+          );
+          const upJson = await upRes.json().catch(() => ({}));
+          if (!upRes.ok) {
+            throw new Error(typeof upJson.detail === 'string' ? upJson.detail : `Could not upload ${file.name}.`);
+          }
+          const rows = payload[tableName]?.length ? [...payload[tableName]] : [{}];
+          rows[rowIndex] = { ...rows[rowIndex], AttachmentLink: upJson.absoluteUrl ?? upJson.url ?? '' };
+          payload[tableName] = rows;
+        }
+        setData(payload);
+        setPendingFiles({});
+      }
+
       const res = await fetchWithAuth(saved ? `${API}/${encodeURIComponent(saved)}` : API, {
         method: saved ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify(payload),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof json.detail === 'string' ? json.detail : 'Could not save the shipment.');
@@ -107,6 +180,52 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       );
     if (f.type === 'c')
       return <input id={common.id} type="checkbox" checked={row[f.key] === '1'} onChange={(e) => setValue(table.name, i, f.key, e.target.checked ? '1' : '0')} />;
+    if (f.key === 'AttachmentLink') {
+      const uploadId = `${common.id}-file`;
+      const pending = pendingFiles[`${table.name}-${i}`];
+      const existingUrl = common.value;
+      const savedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop() || 'Attachment').replace(/^[0-9a-f]{32}_/i, '') : '';
+      return (
+        <div className="sw-attach">
+          <label htmlFor={uploadId} className="sw-upload-btn">
+            <Upload size={15} /> {pending || existingUrl ? 'Change file' : 'Upload file'}
+            <input
+              id={uploadId}
+              type="file"
+              hidden
+              disabled={busy}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) selectAttachment(table.name, i, file);
+              }}
+            />
+          </label>
+          {(pending || existingUrl) && (
+            <span className="sw-file-chip">
+              <FileText size={14} />
+              <span className="sw-file-name" title={pending ? pending.name : existingUrl}>
+                {pending ? pending.name : savedName}
+              </span>
+              {!pending && /^https?:\/\//i.test(existingUrl) && (
+                existingUrl.includes('/api/register/attachments/') ? (
+                  <button type="button" className="sw-file-action" title="Open attachment" onClick={() => void openAttachment(existingUrl)}>
+                    <ExternalLink size={13} />
+                  </button>
+                ) : (
+                  <a href={existingUrl} target="_blank" rel="noreferrer" className="sw-file-action" title="Open attachment">
+                    <ExternalLink size={13} />
+                  </a>
+                )
+              )}
+              <button type="button" className="sw-file-action" title="Remove attachment" onClick={() => clearAttachment(table.name, i)}>
+                <X size={14} />
+              </button>
+            </span>
+          )}
+        </div>
+      );
+    }
     return (
       <input
         {...common}
@@ -118,23 +237,35 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     );
   };
 
-  const display = (f: Field, v: string) => {
+  const display = (f: Field, v: string, pending?: File) => {
     if (f.type === 'c') return v === '1' ? 'Yes' : 'No';
     if (f.type === 'd') return v.split('-').reverse().join('-');
-    if (f.key === 'AttachmentLink' && /^https?:\/\//i.test(v)) return <a href={v} target="_blank" rel="noreferrer">Open attachment</a>;
+    if (f.key === 'AttachmentLink') {
+      if (pending) return `${pending.name} (will upload on save)`;
+      if (/^https?:\/\//i.test(v)) {
+        return v.includes('/api/register/attachments/') ? (
+          <button type="button" className="sw-link" style={{ marginTop: 0 }} onClick={() => void openAttachment(v)}>
+            Open attachment
+          </button>
+        ) : (
+          <a href={v} target="_blank" rel="noreferrer">Open attachment</a>
+        );
+      }
+    }
     return v;
   };
 
   const summary = (tables: Table[]) => {
     const blocks = tables.flatMap((table) =>
-      (data[table.name] ?? []).map((row, i) => {
-        const filled = table.fields.filter((f) => row[f.key] && !(f.type === 'c' && row[f.key] === '0'));
+      rowsOf(table.name).map((row, i) => {
+        const pending = pendingFiles[`${table.name}-${i}`];
+        const filled = table.fields.filter((f) => (f.key === 'AttachmentLink' && pending) || (row[f.key] && !(f.type === 'c' && row[f.key] === '0')));
         if (!filled.length) return null;
         return (
           <section key={`${table.name}-${i}`}>
             <h4>{table.title}{i > 0 ? ` ${i + 1}` : ''}</h4>
             <dl className="sw-grid">
-              {filled.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{display(f, row[f.key])}</dd></div>)}
+              {filled.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{display(f, row[f.key] ?? '', f.key === 'AttachmentLink' ? pending : undefined)}</dd></div>)}
             </dl>
           </section>
         );
@@ -194,7 +325,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                             ))}
                           </div>
                           {i > 0 && (
-                            <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: d[table.name].filter((_, x) => x !== i) }))}>
+                            <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
                               <Trash2 size={15} /> Remove
                             </button>
                           )}
@@ -211,7 +342,11 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                       <div className="sw-actions">
                         {s > 0 && <button type="button" className="sw-btn ghost" onClick={() => go(s - 1)}><ArrowLeft size={16} /> Back</button>}
                         {s < count - 1 && <button type="button" className="sw-btn" onClick={() => go(s + 1)}>Next <ArrowRight size={16} /></button>}
-                        <button type="button" className={`sw-btn${s < count - 1 ? ' ghost' : ''}`} disabled={busy} onClick={save}><Save size={16} /> {busy ? 'Saving…' : s < count - 1 ? 'Save' : 'Submit'}</button>
+                        {s === count - 1 && (
+                          <button type="button" className="sw-btn" disabled={busy} onClick={save}>
+                            <Save size={16} /> {busy ? 'Saving…' : 'Save & Submit'}
+                          </button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -254,6 +389,13 @@ const CSS = `
 .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px 26px;margin:0}
 .sw label{display:block;margin-bottom:6px;font-size:var(--font-size-body,14px);font-weight:500}.sw em{color:#e5484d;font-style:normal}
 .sw-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-card,#fff);color:inherit;font:inherit;font-size:var(--font-size-body,14px)}
+.sw-attach{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw .sw-upload-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;margin:0;border:1px dashed var(--ac);border-radius:7px;background:rgba(59,130,246,.06);color:var(--ac);font-size:var(--font-size-body-compact,13px);font-weight:600;cursor:pointer;white-space:nowrap}
+.sw .sw-upload-btn:hover{background:rgba(59,130,246,.12)}
+.sw-file-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 10px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-secondary,#f5f7fc);font-size:var(--font-size-body-compact,12px)}
+.sw-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.sw-file-action{display:inline-flex;align-items:center;color:var(--text-secondary,#667085);padding:2px}
+.sw-file-action:hover{color:var(--ac)}
 .sw-input:focus{outline:2px solid var(--ac);border-color:transparent}
 .sw dt,.sw-muted{font-size:var(--font-size-body-compact,12px);color:var(--text-secondary,#667085)}.sw dd{margin:2px 0 0;font-size:var(--font-size-body,14px);overflow-wrap:anywhere}
 .sw .sw-link{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:0;color:var(--ac);font-size:var(--font-size-body-compact,13px)}
