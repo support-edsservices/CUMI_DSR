@@ -1,3 +1,4 @@
+# File: backend/main.py
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -9,6 +10,7 @@ from config.settings import MASTER_DB, CORS_ORIGINS
 from routes.auth_routes import router as auth_router
 from routes.master_routes import router as master_router
 from routes.shipment_routes import router as shipment_router
+from routes.register_routes import router as register_router
 
 app = FastAPI(
     title="CUMI Shipment Management API",
@@ -52,6 +54,7 @@ app.add_middleware(
 app.include_router(auth_router)
 app.include_router(master_router)
 app.include_router(shipment_router)
+app.include_router(register_router)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

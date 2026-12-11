@@ -1,12 +1,8 @@
-﻿// data/navigation.ts
+﻿// File: frontend/data/navigation.ts
 
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutDashboard, Activity, Gauge, BarChart3, Bell, FileText,
-  Zap, Settings, Users, Sun, Battery, TrendingUp,
-  Clock, AlertTriangle, Map, Cpu, Layers,
-  Package, FilePlus,
-  Database,
+  LayoutDashboard, Users, FilePlus, History, Database,
 } from 'lucide-react';
 
 export interface NavChild {
@@ -39,7 +35,8 @@ export const navSections: NavSection[] = [
   {
     title: 'Supply Chain',
     items: [
-      { label: 'New Entry', href: '/shipments', icon: FilePlus },
+      { label: 'New Entry', href: '/shipment-register/entry', icon: FilePlus },
+      { label: 'History', href: '/shipment-register/history', icon: History },
       {
         label: 'Master Data',
         icon: Database,
@@ -65,29 +62,4 @@ export const navSections: NavSection[] = [
       { label: 'User Approvals', href: '/admin/users', icon: Users },
     ],
   },
- 
-  // {
-  //   title: 'Analytics',
-  //   items: [
-  //     { label: 'Analytics', href: '/analytics', icon: BarChart3 },
-  //     {
-  //       label: 'KPI Group', icon: TrendingUp,
-  //       children: [
-  //         { label: 'Energy KPIs', href: '/kpi/energy' },
-  //         { label: 'Cost KPIs',   href: '/kpi/cost' },
-  //         { label: 'Demand KPIs', href: '/kpi/demand' },
-  //       ],
-  //     },
-  //     {
-  //       label: 'Parameter Wise', icon: Cpu,
-  //       children: [
-  //         { label: 'Voltage Trends',  href: '/param/voltage' },
-  //         { label: 'Current Trends',  href: '/param/current' },
-  //         { label: 'Power Factor',    href: '/param/power-factor' },
-  //         { label: 'Frequency',       href: '/param/frequency' },
-  //         { label: 'THD Analysis',    href: '/param/thd' },
-  //       ],
-  //     },
-  //   ],
-  // },
 ];
