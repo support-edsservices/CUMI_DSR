@@ -182,7 +182,7 @@ body {
 .main-content {
   margin-left: var(--current-sidebar-width, var(--sidebar-width));
   margin-top: var(--topbar-height);
-  padding: 1.25rem;
+  padding: 0.5em;
   min-height: calc(100vh - var(--topbar-height));
   background: var(--bg-primary);
   transition: background 0.25s;
