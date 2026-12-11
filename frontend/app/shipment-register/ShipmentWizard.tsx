@@ -225,6 +225,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       }));
       return (
         <SearchableSelect
+          className="sw-input"
           value={common.value}
           options={options}
           allowCustom
@@ -434,7 +435,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
 }
 
 const CSS = `
-.sw{font-family:var(--font-family,inherit);--ac:var(--accent-blue,#1565e0);--ln:var(--border,#d5dbe8);color:var(--text-primary,#0f1c3f);background:var(--bg-card,#fff);padding:20px;border-radius:12px}
+.sw{font-family:var(--font-family,inherit);--ac:var(--accent-blue,#1565e0);--ln:#b6c2d9;color:var(--text-primary,#0f1c3f);background:var(--bg-card,#fff);padding:20px;border-radius:12px}
 .sw button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
 .sw button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .sw{container-type:inline-size}

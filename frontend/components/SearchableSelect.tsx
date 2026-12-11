@@ -31,6 +31,7 @@ interface SearchableSelectProps {
   placeholder: string;
   ariaLabel: string;
   style?: CSSProperties;
+  className?: string;
   disabled?: boolean;
   allowCustom?: boolean;
 }
@@ -42,6 +43,7 @@ export default function SearchableSelect({
   placeholder,
   ariaLabel,
   style,
+  className,
   disabled = false,
   allowCustom = false,
 }: SearchableSelectProps) {
@@ -161,7 +163,18 @@ export default function SearchableSelect({
           setOpen(true);
         }}
         onKeyDown={handleKeyDown}
-        style={{ ...style, paddingLeft: 34, paddingRight: value ? 34 : 12 }}
+        className={className}
+        style={{
+          width: '100%',
+          boxSizing: 'border-box',
+          border: '1px solid #b6c2d9',
+          borderRadius: 7,
+          background: 'var(--bg-card, #fff)',
+          color: 'inherit',
+          ...style,
+          paddingLeft: 34,
+          paddingRight: value ? 34 : 12,
+        }}
       />
       {value && !disabled && (
         <button
