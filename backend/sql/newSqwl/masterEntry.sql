@@ -126,6 +126,48 @@ CREATE TABLE IF NOT EXISTS VesselMaster (
 );
 
 
+CREATE TABLE IF NOT EXISTS CHAAgentMaster (
+    Id         INT          NOT NULL AUTO_INCREMENT,
+    Code       VARCHAR(30)  NULL,          -- CHA agent vendor code
+    Name       VARCHAR(200) NOT NULL,      -- CHA agent name
+    IsActive   TINYINT(1)   NOT NULL DEFAULT 1,
+    CreatedBy  VARCHAR(20)  NULL,
+    CreatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (Id),
+    UNIQUE KEY uq_cha_agent_name (Name),
+    UNIQUE KEY uq_cha_agent_code (Code)    -- NULL allowed many times
+);
+
+
+USE importregistrycumi;
+-- 11. Supplier
+CREATE TABLE IF NOT EXISTS SupplierMaster (
+    Id         INT          NOT NULL AUTO_INCREMENT,
+    Name       VARCHAR(200) NOT NULL,
+    IsActive   TINYINT(1)   NOT NULL DEFAULT 1,
+    CreatedBy  VARCHAR(20)  NULL,
+    CreatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (Id),
+    UNIQUE KEY uq_supplier_name (Name)
+);
+-- 12. Material
+CREATE TABLE IF NOT EXISTS MaterialMaster (
+    Id         INT          NOT NULL AUTO_INCREMENT,
+    Name       VARCHAR(200) NOT NULL,
+    IsActive   TINYINT(1)   NOT NULL DEFAULT 1,
+    CreatedBy  VARCHAR(20)  NULL,
+    CreatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UpdatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (Id),
+    UNIQUE KEY uq_material_name (Name)
+);
+
+
+
+
+
 /* ── Starter values (safe to re-run: INSERT IGNORE skips duplicates) ── */
 
 INSERT IGNORE INTO CurrencyMaster (Name) VALUES
@@ -178,18 +220,3 @@ SELECT DISTINCT TRIM(FreightForwarderName) FROM Transport WHERE TRIM(COALESCE(Fr
 INSERT IGNORE INTO VesselMaster (Name)
 SELECT DISTINCT TRIM(VesselFlightName) FROM Transport WHERE TRIM(COALESCE(VesselFlightName,'')) <> '';
 
-
-USE importregistrycumi;
-
-CREATE TABLE IF NOT EXISTS CHAAgentMaster (
-    Id         INT          NOT NULL AUTO_INCREMENT,
-    Code       VARCHAR(30)  NULL,          -- CHA agent vendor code
-    Name       VARCHAR(200) NOT NULL,      -- CHA agent name
-    IsActive   TINYINT(1)   NOT NULL DEFAULT 1,
-    CreatedBy  VARCHAR(20)  NULL,
-    CreatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    UpdatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    PRIMARY KEY (Id),
-    UNIQUE KEY uq_cha_agent_name (Name),
-    UNIQUE KEY uq_cha_agent_code (Code)    -- NULL allowed many times
-);

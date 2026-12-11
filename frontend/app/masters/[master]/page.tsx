@@ -24,7 +24,7 @@ async function errorMessage(response: Response, fallback: string): Promise<strin
 export default function MasterEntryPage() {
   const params = useParams<{ master: string }>();
   const router = useRouter();
-  const { user, fetchWithAuth } = useAuth();
+  const { user, isLoading: authLoading, fetchWithAuth } = useAuth();
   const masterType = isMasterType(params.master) ? params.master : null;
   const title = masterType ? MASTER_LABELS[masterType] : 'Master Data';
   const hasCode = masterType === 'vendors' || masterType === 'cha-agents';
@@ -68,6 +68,7 @@ export default function MasterEntryPage() {
   }, [masterType]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!canManage) {
       router.replace('/');
       return;
@@ -89,7 +90,7 @@ export default function MasterEntryPage() {
       }
     })();
     return () => { active = false; };
-  }, [canManage, fetchEntries, router]);
+  }, [authLoading, canManage, fetchEntries, router]);
 
   const activeEntries = useMemo(() => entries.filter((entry) => Boolean(entry.is_active)), [entries]);
 
@@ -192,7 +193,9 @@ export default function MasterEntryPage() {
     }
   };
 
-  if (!canManage || !masterType) return null;
+  if (authLoading) return <p style={{ padding: '1rem', color: 'var(--text-muted)' }}>Loading…</p>;
+  if (!canManage) return null;
+  if (!masterType) return <p style={{ padding: '1rem', color: 'var(--text-muted)' }}>Unknown master category.</p>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', padding: '0.25rem' }}>

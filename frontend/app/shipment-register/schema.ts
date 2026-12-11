@@ -17,7 +17,7 @@ const YN = 's=YES,NO';
 
 // In the same order as the 14 database tables
 export const TABLES: Table[] = [
-  t('Shipment', 'Shipment', 'ShipmentNo:Shipment no|Category:Category:s=Alumina,Non Alumina|Div:Division|Status:Status:s=Pending Shipment,In Transit,At Port,Customs Clearance,Arrived'),
+  t('Shipment', 'Shipment', 'ShipmentNo:Shipment no|Category:Category:s=Alumina,Non Alumina|Div:Division|Supplier:Supplier|Material:Material|Status:Status:s=Pending Shipment,In Transit,At Port,Customs Clearance,Arrived'),
   t('PurchaseOrder', 'Purchase order', 'PONumber:PO number|POCreatedDate:PO created date:d|POAuthDate:PO authorised date:d|VendorCode:Vendor code|VendorName:Vendor name|TotalPOValue:Total PO value:n|CountryOfOrigin:Country of origin|POCurrency:PO currency|PaymentTerms:Payment terms|IncoTerms:Inco terms|DeliveryDateETD:Delivery date (ETD):d|ExpectedDateETA:Expected date (ETA):d'),
   t('ProformaInvoice', 'Proforma invoice', 'ProformaInvoiceNo:Proforma invoice no|ProformaInvoiceDate:Proforma date:d|ProformaInvoiceValue:Proforma value:n|ProformaInvoiceCurrency:Currency|IsPaymentCompleted:Payment completed:c'),
   t('CommercialInvoice', 'Commercial invoice', 'CommercialInvoiceNo:Invoice no|CommercialInvoiceDate:Invoice date:d|CommercialInvoiceValue:Invoice value:n|CommercialInvoiceCurrency:Currency|DueDateOfPayment:Payment due date:d|DueDays:Due days:n'),

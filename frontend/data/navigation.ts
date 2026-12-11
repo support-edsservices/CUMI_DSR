@@ -51,6 +51,8 @@ export const navSections: NavSection[] = [
           { label: 'Freight Forwarders', href: '/masters/freight-forwarders' },
           { label: 'Vessels / Flights', href: '/masters/vessels' },
           { label: 'CHA Agents', href: '/masters/cha-agents' },
+          { label: 'Suppliers', href: '/masters/suppliers' },
+          { label: 'Materials', href: '/masters/materials' },
         ],
       },
     ],

@@ -62,7 +62,7 @@ def list_register(_user: dict = Depends(get_current_user)):
     try:
         cur = conn.cursor(dictionary=True)
         cur.execute(f"""
-            SELECT s.ShipmentNo, s.Category, s.`Div`, s.Status,
+            SELECT s.ShipmentNo, s.Category, s.`Div`, s.Supplier, s.Material, s.Status,
                    {_joined('PONumber', po_tbl)} AS PONumbers,
                    {_joined('POCreatedDate', po_tbl)} AS PODates,
                    {_joined('VendorName', po_tbl)} AS VendorName,
@@ -157,7 +157,11 @@ def get_register(no: str, _user: dict = Depends(get_current_user)):
 
 
 _MASTER_FIELD_MAP: dict[str, list[tuple[str, str]]] = {
-    "Shipment": [("Div", "divisions")],
+    "Shipment": [
+        ("Div", "divisions"),
+        ("Supplier", "suppliers"),
+        ("Material", "materials"),
+    ],
     "PurchaseOrder": [
         ("CountryOfOrigin", "countries"),
         ("POCurrency", "currencies"),

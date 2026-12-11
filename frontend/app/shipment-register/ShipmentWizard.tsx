@@ -15,6 +15,8 @@ const TITLES = [...TABLES.map((x) => x.title), 'Review and submit'];
 
 const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
   Div: 'divisions',
+  Supplier: 'suppliers',
+  Material: 'materials',
   VendorName: 'vendors',
   CountryOfOrigin: 'countries',
   POCurrency: 'currencies',

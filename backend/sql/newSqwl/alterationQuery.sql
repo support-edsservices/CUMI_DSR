@@ -227,3 +227,7 @@ CREATE TABLE CHAAgent (
     KEY (ShipmentNo)
 );
 GO
+
+ALTER TABLE Shipment
+    ADD COLUMN Supplier VARCHAR(200) NULL AFTER `Div`,
+    ADD COLUMN Material VARCHAR(200) NULL AFTER Supplier;

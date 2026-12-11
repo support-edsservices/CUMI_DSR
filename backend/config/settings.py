@@ -73,6 +73,8 @@ DB_TABLES = {
     "master_freight_forwarders": "FreightForwarderMaster",
     "master_vessels": "VesselMaster",
     "master_cha_agents": "CHAAgentMaster",
+    "master_suppliers": "SupplierMaster",
+    "master_materials": "MaterialMaster",
 }
 DB_VIEWS = {
     "shipment_overview": "v_shipment_overview",
@@ -90,7 +92,7 @@ for object_group in (DB_TABLES, DB_VIEWS, DB_PROCEDURES):
 REGISTER_TABLES: dict[str, dict[str, object]] = {
     section: {"table": DB_TABLES[db_key], "columns": [*cols.split(), "AttachmentLink"]}
     for section, (db_key, cols) in {
-        "Shipment": ("register_shipment", "Category Div Status"),
+        "Shipment": ("register_shipment", "Category Div Supplier Material Status"),
         "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA"),
         "ProformaInvoice": ("register_proforma_invoice", "ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted"),
         "CommercialInvoice": ("register_commercial_invoice", "CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays"),
@@ -123,6 +125,8 @@ MASTER_TABLES: dict[str, dict[str, object]] = {
     "freight-forwarders": {"table": DB_TABLES["master_freight_forwarders"], "max_length": 200, "has_code": False},
     "vessels": {"table": DB_TABLES["master_vessels"], "max_length": 150, "has_code": False},
     "cha-agents": {"table": DB_TABLES["master_cha_agents"], "max_length": 200, "has_code": True, "code_max_length": 30},
+    "suppliers": {"table": DB_TABLES["master_suppliers"], "max_length": 200, "has_code": False},
+    "materials": {"table": DB_TABLES["master_materials"], "max_length": 200, "has_code": False},
 }
 
 _docs_root = Path(os.getenv("DOCS_ROOT", str(BASE_DIR / "docs")))

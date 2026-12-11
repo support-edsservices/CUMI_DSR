@@ -9,6 +9,8 @@
   'freight-forwarders',
   'vessels',
   'cha-agents',
+  'suppliers',
+  'materials',
 ] as const;
 
 export type MasterType = typeof MASTER_TYPES[number];
@@ -36,6 +38,8 @@ export const MASTER_LABELS: Record<MasterType, string> = {
   'freight-forwarders': 'Freight Forwarders',
   vessels: 'Vessels / Flights',
   'cha-agents': 'CHA Agents',
+  suppliers: 'Suppliers',
+  materials: 'Materials',
 };
 
 export const MASTER_PATHS: Record<MasterType, string> = {
@@ -49,4 +53,6 @@ export const MASTER_PATHS: Record<MasterType, string> = {
   'freight-forwarders': '/masters/freight-forwarders',
   vessels: '/masters/vessels',
   'cha-agents': '/masters/cha-agents',
+  suppliers: '/masters/suppliers',
+  materials: '/masters/materials',
 };
