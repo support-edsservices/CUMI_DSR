@@ -1,14 +1,14 @@
 ﻿export const MASTER_TYPES = [
-  'suppliers',
-  'ports',
-  'chas',
-  'modes',
-  'countries',
+  'divisions',
+  'vendors',
   'payment-terms',
-  'prw',
-  'warehouses',
-  'materials',
-  'material-id',
+  'inco-terms',
+  'currencies',
+  'ports',
+  'countries',
+  'freight-forwarders',
+  'vessels',
+  'cha-agents',
 ] as const;
 
 export type MasterType = typeof MASTER_TYPES[number];
@@ -16,36 +16,37 @@ export type MasterType = typeof MASTER_TYPES[number];
 export interface MasterEntry {
   id: number;
   name: string;
-  is_active: boolean | number;
   code?: string;
+  is_active: boolean | number;
+  created_at?: string | null;
+  updated_at?: string | null;
   payment_type?: string;
   credit_days?: number | null;
   credit_basis?: string | null;
-  needs_review?: boolean | number;
 }
 
 export const MASTER_LABELS: Record<MasterType, string> = {
-  suppliers: 'Suppliers',
-  ports: 'Ports',
-  chas: 'CHA Agents',
-  modes: 'Shipment Modes',
-  countries: 'Countries',
+  divisions: 'Divisions',
+  vendors: 'Vendors',
   'payment-terms': 'Payment Terms',
-  prw: 'PRW / Payment Statuses',
-  warehouses: 'Warehouses',
-  materials: 'Materials',
-  'material-id': 'Material IDs',
+  'inco-terms': 'Inco Terms',
+  currencies: 'Currencies',
+  ports: 'Ports',
+  countries: 'Countries',
+  'freight-forwarders': 'Freight Forwarders',
+  vessels: 'Vessels / Flights',
+  'cha-agents': 'CHA Agents',
 };
 
 export const MASTER_PATHS: Record<MasterType, string> = {
-  suppliers: '/masters/suppliers',
-  ports: '/masters/ports',
-  chas: '/masters/chas',
-  modes: '/masters/modes',
-  countries: '/masters/countries',
+  divisions: '/masters/divisions',
+  vendors: '/masters/vendors',
   'payment-terms': '/masters/payment-terms',
-  prw: '/masters/prw',
-  warehouses: '/masters/warehouses',
-  materials: '/masters/materials',
-  'material-id': '/masters/material-id',
+  'inco-terms': '/masters/inco-terms',
+  currencies: '/masters/currencies',
+  ports: '/masters/ports',
+  countries: '/masters/countries',
+  'freight-forwarders': '/masters/freight-forwarders',
+  vessels: '/masters/vessels',
+  'cha-agents': '/masters/cha-agents',
 };

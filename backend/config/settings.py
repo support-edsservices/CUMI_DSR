@@ -62,6 +62,17 @@ DB_TABLES = {
     "register_epcg": "EPCG",
     "register_scrip_details": "ScripDetails",
     "register_cha_agent": "CHAAgent",
+    # Import Register Master tables
+    "master_divisions": "DivisionMaster",
+    "master_vendors": "VendorMaster",
+    "master_payment_terms": "PaymentTermMaster",
+    "master_inco_terms": "IncoTermMaster",
+    "master_currencies": "CurrencyMaster",
+    "master_ports": "PortMaster",
+    "master_countries": "CountryMaster",
+    "master_freight_forwarders": "FreightForwarderMaster",
+    "master_vessels": "VesselMaster",
+    "master_cha_agents": "CHAAgentMaster",
 }
 DB_VIEWS = {
     "shipment_overview": "v_shipment_overview",
@@ -99,6 +110,20 @@ for _cfg in REGISTER_TABLES.values():
     for _col in _cfg["columns"]:
         if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", _col):
             raise RuntimeError("Register column names must be valid MySQL identifiers")
+
+# Import Register Master definitions: slug -> (table, max_name_len, has_code)
+MASTER_TABLES: dict[str, dict[str, object]] = {
+    "divisions": {"table": DB_TABLES["master_divisions"], "max_length": 50, "has_code": False},
+    "vendors": {"table": DB_TABLES["master_vendors"], "max_length": 200, "has_code": True, "code_max_length": 30},
+    "payment-terms": {"table": DB_TABLES["master_payment_terms"], "max_length": 200, "has_code": False},
+    "inco-terms": {"table": DB_TABLES["master_inco_terms"], "max_length": 200, "has_code": False},
+    "currencies": {"table": DB_TABLES["master_currencies"], "max_length": 3, "has_code": False},
+    "ports": {"table": DB_TABLES["master_ports"], "max_length": 100, "has_code": False},
+    "countries": {"table": DB_TABLES["master_countries"], "max_length": 100, "has_code": False},
+    "freight-forwarders": {"table": DB_TABLES["master_freight_forwarders"], "max_length": 200, "has_code": False},
+    "vessels": {"table": DB_TABLES["master_vessels"], "max_length": 150, "has_code": False},
+    "cha-agents": {"table": DB_TABLES["master_cha_agents"], "max_length": 200, "has_code": True, "code_max_length": 30},
+}
 
 _docs_root = Path(os.getenv("DOCS_ROOT", str(BASE_DIR / "docs")))
 if not _docs_root.is_absolute():

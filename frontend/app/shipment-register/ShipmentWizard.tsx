@@ -1,15 +1,42 @@
 // File: frontend/app/shipment-register/ShipmentWizard.tsx
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, ExternalLink, FileText, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
+import type { MasterEntry, MasterType } from '@/data/masterData';
 import Tracker from './Tracker';
 import { TABLES, type Field, type FormData, type Row, type Table } from './schema';
 
 const API = `${BASE_URL}/api/register`;
 const TITLES = [...TABLES.map((x) => x.title), 'Review and submit'];
+
+const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
+  Div: 'divisions',
+  VendorName: 'vendors',
+  CountryOfOrigin: 'countries',
+  POCurrency: 'currencies',
+  ProformaInvoiceCurrency: 'currencies',
+  CommercialInvoiceCurrency: 'currencies',
+  BOACurrency: 'currencies',
+  BOECurrency: 'currencies',
+  PaymentTerms: 'payment-terms',
+  IncoTerms: 'inco-terms',
+  Port: 'ports',
+  PortOfDispatch: 'ports',
+  PortOfDelivery: 'ports',
+  ScripPort: 'ports',
+  FreightForwarderName: 'freight-forwarders',
+  VesselFlightName: 'vessels',
+  CHAAgentName: 'cha-agents',
+};
+
+const CODE_FIELD_FOR_MASTER: Partial<Record<string, string>> = {
+  VendorName: 'VendorCode',
+  CHAAgentName: 'CHAAgentVendorCode',
+};
 
 export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipmentNo?: string; readOnly?: boolean }) {
   const { fetchWithAuth } = useAuth();
@@ -22,6 +49,21 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const [busy, setBusy] = useState(false);
   const [pendingFiles, setPendingFiles] = useState<Record<string, File>>({});
   const [message, setMessage] = useState({ text: '', error: false });
+  const [masters, setMasters] = useState<Partial<Record<MasterType, MasterEntry[]>>>({});
+
+  const loadMasters = useCallback(async () => {
+    if (readOnly) return;
+    try {
+      const res = await fetchWithAuth(`${BASE_URL}/api/masters`);
+      if (res.ok) setMasters(await res.json());
+    } catch {
+      // Master dropdowns remain editable as custom text if master fetch fails.
+    }
+  }, [fetchWithAuth, readOnly]);
+
+  useEffect(() => {
+    void loadMasters();
+  }, [loadMasters]);
 
   const openAttachment = async (url: string) => {
     try {
@@ -157,6 +199,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       if (!res.ok) throw new Error(typeof json.detail === 'string' ? json.detail : 'Could not save the shipment.');
       setSaved(no);
       setMessage({ text: `Shipment ${no} saved.`, error: false });
+      void loadMasters();
     } catch (e) {
       setMessage({ text: e instanceof Error ? e.message : 'Could not save the shipment.', error: true });
     } finally {
@@ -171,6 +214,33 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       value: row[f.key] ?? '',
       onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setValue(table.name, i, f.key, e.target.value),
     };
+    const masterType = FIELD_MASTER_MAP[f.key];
+    if (masterType) {
+      const entries = masters[masterType] ?? [];
+      const options = entries.map((entry) => ({
+        value: entry.name,
+        label: (masterType === 'vendors' || masterType === 'cha-agents') && entry.code ? `${entry.name} (${entry.code})` : entry.name,
+      }));
+      return (
+        <SearchableSelect
+          value={common.value}
+          options={options}
+          allowCustom
+          disabled={busy}
+          ariaLabel={f.label}
+          placeholder={`Select or enter ${f.label.toLowerCase()}`}
+          style={{ height: 40, borderRadius: 7 }}
+          onChange={(selected) => {
+            setValue(table.name, i, f.key, selected);
+            const codeField = CODE_FIELD_FOR_MASTER[f.key];
+            if (codeField) {
+              const matched = entries.find((e) => e.name === selected);
+              if (matched?.code) setValue(table.name, i, codeField, matched.code);
+            }
+          }}
+        />
+      );
+    }
     if (f.type === 's')
       return (
         <select {...common}>

@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Upl
 from fastapi.responses import FileResponse
 
 from config.db_config import get_connection
-from config.settings import DB_TABLES, DOCS_ROOT, MASTER_DB, MAX_UPLOAD_BYTES, REGISTER_TABLES
+from config.settings import DB_TABLES, DOCS_ROOT, MASTER_DB, MASTER_TABLES, MAX_UPLOAD_BYTES, REGISTER_TABLES
 from routes.shipment_routes import require_writer
 from utils.auth_helper import get_current_user
 
@@ -156,7 +156,59 @@ def get_register(no: str, _user: dict = Depends(get_current_user)):
         conn.close()
 
 
-def _save(data: Payload, existing: str | None):
+_MASTER_FIELD_MAP: dict[str, list[tuple[str, str]]] = {
+    "Shipment": [("Div", "divisions")],
+    "PurchaseOrder": [
+        ("CountryOfOrigin", "countries"),
+        ("POCurrency", "currencies"),
+        ("PaymentTerms", "payment-terms"),
+        ("IncoTerms", "inco-terms"),
+    ],
+    "ProformaInvoice": [("ProformaInvoiceCurrency", "currencies")],
+    "CommercialInvoice": [("CommercialInvoiceCurrency", "currencies")],
+    "BillOfEntry": [("Port", "ports"), ("BOECurrency", "currencies")],
+    "Transport": [
+        ("FreightForwarderName", "freight-forwarders"),
+        ("VesselFlightName", "vessels"),
+        ("PortOfDispatch", "ports"),
+        ("PortOfDelivery", "ports"),
+    ],
+    "BankDetails": [("BOACurrency", "currencies")],
+    "ScripDetails": [("ScripPort", "ports")],
+}
+
+
+def _sync_masters(cur, data: Payload, actor: str | None) -> None:
+    for section, mappings in _MASTER_FIELD_MAP.items():
+        for row in data.get(section, []):
+            for field, master_slug in mappings:
+                val = str(row.get(field) or "").strip()
+                if not val:
+                    continue
+                cfg = MASTER_TABLES[master_slug]
+                if len(val) > int(cfg["max_length"]):
+                    continue
+                cur.execute(
+                    f"INSERT IGNORE INTO `{cfg['table']}` (Name, CreatedBy) VALUES (%s, %s)",
+                    (val, actor),
+                )
+    for section, name_field, code_field, master_slug in (
+        ("PurchaseOrder", "VendorName", "VendorCode", "vendors"),
+        ("CHAAgent", "CHAAgentName", "CHAAgentVendorCode", "cha-agents"),
+    ):
+        cfg = MASTER_TABLES[master_slug]
+        for row in data.get(section, []):
+            entry_name = str(row.get(name_field) or "").strip()
+            if not entry_name or len(entry_name) > int(cfg["max_length"]):
+                continue
+            entry_code = str(row.get(code_field) or "").strip()[: int(cfg.get("code_max_length", 30))] or None
+            cur.execute(
+                f"INSERT IGNORE INTO `{cfg['table']}` (Code, Name, CreatedBy) VALUES (%s, %s, %s)",
+                (entry_code, entry_name, actor),
+            )
+
+
+def _save(data: Payload, existing: str | None, actor: str | None = None):
     shipment_tbl = DB_TABLES["register_shipment"]
     head = (data.get("Shipment") or [{}])[0]
     no = existing or str(head.get("ShipmentNo") or "").strip()
@@ -193,6 +245,7 @@ def _save(data: Payload, existing: str | None):
                 names = ", ".join(f"`{c}`" for c in values)
                 marks = ", ".join(["%s"] * len(values))
                 cur.execute(f"INSERT INTO `{table}` ({names}) VALUES ({marks})", list(values.values()))
+        _sync_masters(cur, data, actor)
         conn.commit()
         return {"ShipmentNo": no}
     except mysql.connector.Error as exc:
@@ -204,10 +257,12 @@ def _save(data: Payload, existing: str | None):
 
 
 @router.post("", status_code=201)
-def create_register(data: Payload, _user: dict = Depends(require_writer)):
-    return _save(data, None)
+def create_register(data: Payload, user: dict = Depends(require_writer)):
+    actor = str(user.get("phone_number") or "")[:20] or None
+    return _save(data, None, actor)
 
 
 @router.put("/{no:path}")
-def update_register(no: str, data: Payload, _user: dict = Depends(require_writer)):
-    return _save(data, no)
+def update_register(no: str, data: Payload, user: dict = Depends(require_writer)):
+    actor = str(user.get("phone_number") or "")[:20] or None
+    return _save(data, no, actor)

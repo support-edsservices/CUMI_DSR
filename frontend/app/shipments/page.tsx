@@ -59,7 +59,11 @@ import {
 import { useShipments } from '@/hooks/useShipments';
 import type { ShipmentDocumentType, ShipmentImportResult } from '@/hooks/useShipments';
 import { useAuth } from '@/context/AuthContext';
-import { MASTER_LABELS, MASTER_PATHS, MASTER_TYPES, type MasterEntry, type MasterType } from '@/data/masterData';
+import { MASTER_LABELS as _NEW_MASTER_LABELS, MASTER_PATHS as _NEW_MASTER_PATHS, MASTER_TYPES as _NEW_MASTER_TYPES, type MasterEntry } from '@/data/masterData';
+type MasterType = string;
+const MASTER_TYPES: readonly string[] = _NEW_MASTER_TYPES;
+const MASTER_LABELS: Record<string, string> = _NEW_MASTER_LABELS;
+const MASTER_PATHS: Record<string, string> = _NEW_MASTER_PATHS;
 import { getFinancialYearRange } from '@/data/financialYear';
 import { BASE_URL } from '@/data/ENUM';
 import SearchableSelect, { type SearchableSelectOption } from '@/components/SearchableSelect';

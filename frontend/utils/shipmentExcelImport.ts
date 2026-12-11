@@ -56,7 +56,7 @@ export interface ShipmentExcelPreview {
   rows: ShipmentImportRow[];
 }
 
-export type ShipmentImportMasters = Partial<Record<MasterType, MasterEntry[]>>;
+export type ShipmentImportMasters = Partial<Record<string, MasterEntry[]>>;
 
 const HEADER_ALIASES: Record<ShipmentImportField, string[]> = {
   materialId: ['material id', 'material_id', 'mat id', 'materialid'],
@@ -270,7 +270,7 @@ function normalizedName(value: string): string {
 }
 
 function activeMasterName(
-  masterType: MasterType,
+  masterType: string,
   value: string,
   masters: ShipmentImportMasters,
 ): MasterEntry | undefined {
@@ -281,14 +281,14 @@ function activeMasterName(
 }
 
 function requiredMasterName(
-  masterType: MasterType,
+  masterType: string,
   value: string,
   masters: ShipmentImportMasters,
 ): string {
   if (!value.trim()) return '';
   const entry = activeMasterName(masterType, value, masters);
   if (!entry) {
-    const labels: Record<MasterType, string> = {
+    const labels: Record<string, string> = {
       suppliers: 'supplier',
       ports: 'port',
       chas: 'CHA agent',
