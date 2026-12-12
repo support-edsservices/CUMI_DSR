@@ -25,7 +25,6 @@ const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
   BOACurrency: 'currencies',
   BOECurrency: 'currencies',
   PaymentTerms: 'payment-terms',
-  IncoTerms: 'inco-terms',
   Port: 'ports',
   PortOfDispatch: 'ports',
   PortOfDelivery: 'ports',
@@ -80,17 +79,19 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     }
   };
 
-  const selectAttachment = (tableName: string, rowIndex: number, file: File) => {
-    setPendingFiles((prev) => ({ ...prev, [`${tableName}-${rowIndex}`]: file }));
+  const attachmentKey = (tableName: string, rowIndex: number, fieldKey: string) => `${tableName}-${rowIndex}-${fieldKey}`;
+
+  const selectAttachment = (tableName: string, rowIndex: number, fieldKey: string, file: File) => {
+    setPendingFiles((prev) => ({ ...prev, [attachmentKey(tableName, rowIndex, fieldKey)]: file }));
   };
 
-  const clearAttachment = (tableName: string, rowIndex: number) => {
+  const clearAttachment = (tableName: string, rowIndex: number, fieldKey: string) => {
     setPendingFiles((prev) => {
       const next = { ...prev };
-      delete next[`${tableName}-${rowIndex}`];
+      delete next[attachmentKey(tableName, rowIndex, fieldKey)];
       return next;
     });
-    setValue(tableName, rowIndex, 'AttachmentLink', '');
+    setValue(tableName, rowIndex, fieldKey, '');
   };
 
   const removeRow = (tableName: string, rowIndex: number) => {
@@ -103,9 +104,12 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           next[k] = f;
           continue;
         }
-        const idx = Number(k.slice(prefix.length));
+        const rest = k.slice(prefix.length);
+        const sep = rest.indexOf('-');
+        const idx = Number(rest.slice(0, sep));
+        const fieldKey = rest.slice(sep + 1);
         if (idx < rowIndex) next[k] = f;
-        else if (idx > rowIndex) next[`${prefix}${idx - 1}`] = f;
+        else if (idx > rowIndex) next[attachmentKey(tableName, idx - 1, fieldKey)] = f;
       }
       return next;
     });
@@ -150,7 +154,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   };
   const progress = (table: Table): 'done' | 'part' | 'none' => {
     const rows = data[table.name] ?? [];
-    const keys = table.fields.filter((f) => f.type !== 'c' && f.key !== 'AttachmentLink').map((f) => f.key);
+    const keys = table.fields.filter((f) => f.type !== 'c' && f.type !== 'f').map((f) => f.key);
     if (!rows.some((r) => keys.some((k) => r[k]))) return 'none';
     return rows.every((r) => keys.every((k) => r[k])) ? 'done' : 'part';
   };
@@ -171,9 +175,11 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       const pendingEntries = Object.entries(pendingFiles);
       if (pendingEntries.length) {
         for (const [key, file] of pendingEntries) {
-          const sep = key.lastIndexOf('-');
-          const tableName = key.slice(0, sep);
-          const rowIndex = Number(key.slice(sep + 1));
+          const firstSep = key.indexOf('-');
+          const lastSep = key.lastIndexOf('-');
+          const tableName = key.slice(0, firstSep);
+          const rowIndex = Number(key.slice(firstSep + 1, lastSep));
+          const fieldKey = key.slice(lastSep + 1);
           const form = new window.FormData();
           form.append('file', file);
           const upRes = await fetchWithAuth(
@@ -185,7 +191,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
             throw new Error(typeof upJson.detail === 'string' ? upJson.detail : `Could not upload ${file.name}.`);
           }
           const rows = payload[tableName]?.length ? [...payload[tableName]] : [{}];
-          rows[rowIndex] = { ...rows[rowIndex], AttachmentLink: upJson.absoluteUrl ?? upJson.url ?? '' };
+          rows[rowIndex] = { ...rows[rowIndex], [fieldKey]: upJson.absoluteUrl ?? upJson.url ?? '' };
           payload[tableName] = rows;
         }
         setData(payload);
@@ -253,9 +259,9 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       );
     if (f.type === 'c')
       return <input id={common.id} type="checkbox" checked={row[f.key] === '1'} onChange={(e) => setValue(table.name, i, f.key, e.target.checked ? '1' : '0')} />;
-    if (f.key === 'AttachmentLink') {
+    if (f.type === 'f') {
       const uploadId = `${common.id}-file`;
-      const pending = pendingFiles[`${table.name}-${i}`];
+      const pending = pendingFiles[attachmentKey(table.name, i, f.key)];
       const existingUrl = common.value;
       const savedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop() || 'Attachment').replace(/^[0-9a-f]{32}_/i, '') : '';
       return (
@@ -270,7 +276,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) selectAttachment(table.name, i, file);
+                if (file) selectAttachment(table.name, i, f.key, file);
               }}
             />
           </label>
@@ -291,7 +297,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                   </a>
                 )
               )}
-              <button type="button" className="sw-file-action" title="Remove attachment" onClick={() => clearAttachment(table.name, i)}>
+              <button type="button" className="sw-file-action" title="Remove attachment" onClick={() => clearAttachment(table.name, i, f.key)}>
                 <X size={14} />
               </button>
             </span>
@@ -313,7 +319,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const display = (f: Field, v: string, pending?: File) => {
     if (f.type === 'c') return v === '1' ? 'Yes' : 'No';
     if (f.type === 'd') return v.split('-').reverse().join('-');
-    if (f.key === 'AttachmentLink') {
+    if (f.type === 'f') {
       if (pending) return `${pending.name} (will upload on save)`;
       if (/^https?:\/\//i.test(v)) {
         return v.includes('/api/register/attachments/') ? (
@@ -331,14 +337,13 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const summary = (tables: Table[]) => {
     const blocks = tables.flatMap((table) =>
       rowsOf(table.name).map((row, i) => {
-        const pending = pendingFiles[`${table.name}-${i}`];
-        const filled = table.fields.filter((f) => (f.key === 'AttachmentLink' && pending) || (row[f.key] && !(f.type === 'c' && row[f.key] === '0')));
+        const filled = table.fields.filter((f) => (f.type === 'f' && pendingFiles[attachmentKey(table.name, i, f.key)]) || (row[f.key] && !(f.type === 'c' && row[f.key] === '0')));
         if (!filled.length) return null;
         return (
           <section key={`${table.name}-${i}`}>
             <h4>{table.title}{i > 0 ? ` ${i + 1}` : ''}</h4>
             <dl className="sw-grid">
-              {filled.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{display(f, row[f.key] ?? '', f.key === 'AttachmentLink' ? pending : undefined)}</dd></div>)}
+              {filled.map((f) => <div key={f.key}><dt>{f.label}</dt><dd>{display(f, row[f.key] ?? '', f.type === 'f' ? pendingFiles[attachmentKey(table.name, i, f.key)] : undefined)}</dd></div>)}
             </dl>
           </section>
         );

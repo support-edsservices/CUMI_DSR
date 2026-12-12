@@ -4,11 +4,11 @@ export type FormData = Record<string, Row[]>;
 export type Field = { key: string; label: string; type: string; options: string[] };
 export type Table = { name: string; title: string; fields: Field[] };
 
-// "Column:Label:type" separated by "|". type: d = date, n = number, c = yes/no tick, s=A,B = dropdown
+// "Column:Label:type" separated by "|". type: d = date, n = number, c = yes/no tick, f = file attachment, s=A,B = dropdown
 const t = (name: string, title: string, spec: string): Table => ({
   name,
   title,
-  fields: `${spec}|AttachmentLink:Attachment link`.split('|').map((part) => {
+  fields: `${spec}|AttachmentLink:Attachment link:f`.split('|').map((part) => {
     const [key, label, type = 't'] = part.split(':');
     return { key, label, type: type[0], options: type.startsWith('s=') ? type.slice(2).split(',') : [] };
   }),
@@ -18,7 +18,7 @@ const YN = 's=YES,NO';
 // In the same order as the 14 database tables
 export const TABLES: Table[] = [
   t('Shipment', 'Shipment', 'ShipmentNo:Shipment no|Category:Category:s=Alumina,Non Alumina|Div:Division|Supplier:Supplier|Material:Material|Status:Status:s=Pending Shipment,In Transit,At Port,Customs Clearance,Arrived'),
-  t('PurchaseOrder', 'Purchase order', 'PONumber:PO number|POCreatedDate:PO created date:d|POAuthDate:PO authorised date:d|VendorCode:Vendor code|VendorName:Vendor name|TotalPOValue:Total PO value:n|CountryOfOrigin:Country of origin|POCurrency:PO currency|PaymentTerms:Payment terms|IncoTerms:Inco terms|DeliveryDateETD:Delivery date (ETD):d|ExpectedDateETA:Expected date (ETA):d'),
+  t('PurchaseOrder', 'Purchase order', 'PONumber:PO number|POCreatedDate:PO created date:d|POAuthDate:PO authorised date:d|VendorCode:Vendor code|VendorName:Vendor name|TotalPOValue:Total PO value:n|CountryOfOrigin:Country of origin|POCurrency:PO currency|PaymentTerms:Payment terms|IncoTerms:Inco terms:f|DeliveryDateETD:Delivery date (ETD):d|ExpectedDateETA:Expected date (ETA):d'),
   t('ProformaInvoice', 'Proforma invoice', 'ProformaInvoiceNo:Proforma invoice no|ProformaInvoiceDate:Proforma date:d|ProformaInvoiceValue:Proforma value:n|ProformaInvoiceCurrency:Currency|IsPaymentCompleted:Payment completed:c'),
   t('CommercialInvoice', 'Commercial invoice', 'CommercialInvoiceNo:Invoice no|CommercialInvoiceDate:Invoice date:d|CommercialInvoiceValue:Invoice value:n|CommercialInvoiceCurrency:Currency|DueDateOfPayment:Payment due date:d|DueDays:Due days:n'),
   t('BillOfEntry', 'Bill of entry', 'BOENumber:BOE number|BOEDate:BOE date:d|DutyType:Duty type:s=Deferred,Normal|DutyTypeDate:Duty type date:d|CommunicateToAccounts:Communicate to accounts|CommunicatedDate:Communicated date:d|DutyChallanNo:Duty challan no|DutyValue:Duty value:n|PaidDate:Paid date:d|Port:Port|BOECurrency:BOE currency|BOEValue:BOE value:n'),

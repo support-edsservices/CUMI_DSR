@@ -25,7 +25,7 @@ def _safe_register_path(rel_path: str) -> Path:
     if (
         relative.is_absolute()
         or not relative.parts
-        or relative.parts[0] != "register"
+        or relative.parts[0] not in {"attachments", "register"}
         or any(part in {"", ".", ".."} for part in relative.parts)
     ):
         raise HTTPException(status_code=400, detail="Invalid attachment path")
@@ -110,7 +110,7 @@ async def upload_register_attachment(
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(413, f"File exceeds the {MAX_UPLOAD_BYTES}-byte upload limit")
 
-    rel_path = (PurePosixPath("register") / safe_no / section / f"{uuid.uuid4().hex}_{clean_name}").as_posix()
+    rel_path = (PurePosixPath("attachments") / safe_no / f"{uuid.uuid4().hex}_{clean_name}").as_posix()
     target = _safe_register_path(rel_path)
     target.parent.mkdir(parents=True, exist_ok=True)
     with target.open("xb") as out:
@@ -166,7 +166,6 @@ _MASTER_FIELD_MAP: dict[str, list[tuple[str, str]]] = {
         ("CountryOfOrigin", "countries"),
         ("POCurrency", "currencies"),
         ("PaymentTerms", "payment-terms"),
-        ("IncoTerms", "inco-terms"),
     ],
     "ProformaInvoice": [("ProformaInvoiceCurrency", "currencies")],
     "CommercialInvoice": [("CommercialInvoiceCurrency", "currencies")],
