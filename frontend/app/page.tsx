@@ -17,21 +17,12 @@ import {
   Download, Maximize2,
 } from 'lucide-react';
 
-import { Shipment, MaterialStatus, PaymentStatus, PAYMENT_STATUSES } from '@/types/shipment';
 import {
-  formatDMY,
-  getDefaultPoDateRange,
-  hasPoDate,
-  getDaysUntilDue,
-  getPaymentDueDate,
-  getPaymentPeriod,
-  getPaymentTermsLabel,
-  isPaymentCalendarEligible,
-  isPaymentOverdue,
-  poDateMatchesRange,
-} from '@/data/shipmentData';
+  Shipment, MaterialStatus, PaymentStatus, PAYMENT_STATUSES, useShipments,
+  formatDMY, getDefaultPoDateRange, hasPoDate, getDaysUntilDue, getPaymentDueDate, getPaymentPeriod,
+  getPaymentTermsLabel, isPaymentCalendarEligible, isPaymentOverdue, poDateMatchesRange,
+} from './dashboardData';
 import { getFinancialYearRange } from '@/data/financialYear';
-import { useShipments } from '@/hooks/useShipments';
 import { FONT_SIZES } from '@/context/ThemeContext';
 import { useNotifications } from '@/context/NotificationContext';
 
@@ -57,6 +48,7 @@ const PAYMENT_STATUS_COLOR: Record<PaymentStatus, string> = {
   ADVANCE: ACCENT.blue,
   '2 WAY': ACCENT.purple,
   'SR DATE': ACCENT.teal,
+  'NO PAYMENT': '#64748b',
 };
 
 const MATERIAL_STATUS_COLOR: Record<MaterialStatus, string> = {
@@ -1454,7 +1446,7 @@ function PaymentDonut({ data }: { data: Shipment[] }) {
   }, [data]);
 
   const total = data.length;
-  const slices = PAYMENT_STATUSES.map((status) => ({
+  const slices = PAYMENT_STATUSES.map((status:any) => ({
     name: status, value: counts[status], color: PAYMENT_STATUS_COLOR[status],
   }));
 
@@ -2101,7 +2093,7 @@ export default function ShipmentDashboardPage() {
   }, [filtered, today]);
 
   useEffect(() => {
-    setNotifications(kpis.overduePayments, kpis.etaSurpassedNotArrived);
+    setNotifications(kpis.overduePayments as any, kpis.etaSurpassedNotArrived as any);
   }, [kpis.overduePayments, kpis.etaSurpassedNotArrived, setNotifications]);
 
   if (!ready) {
@@ -2191,7 +2183,7 @@ export default function ShipmentDashboardPage() {
             Export Excel
           </button>
 
-          <Link href="/shipments?tab=history" style={{ textDecoration: 'none' }}>
+          <Link href="/shipment-register/history" style={{ textDecoration: 'none' }}>
             <button style={{
               display: 'flex', alignItems: 'center', gap: 6,
               padding: '0.5rem 1rem', borderRadius: 8,
@@ -2204,7 +2196,7 @@ export default function ShipmentDashboardPage() {
               History
             </button>
           </Link>
-          <Link href="/shipments" style={{ textDecoration: 'none' }}>
+          <Link href="/shipment-register/entry" style={{ textDecoration: 'none' }}>
             <button style={{
               display: 'flex', alignItems: 'center', gap: 6,
               padding: '0.5rem 1rem', borderRadius: 8,

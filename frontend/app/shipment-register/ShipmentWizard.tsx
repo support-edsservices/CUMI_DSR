@@ -397,10 +397,10 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           className="sw-input"
           value={common.value}
           options={options}
-          allowCustom
+          allowCustom={f.key !== 'PaymentTerms' && masterType !== 'currencies'}
           disabled={busy}
           ariaLabel={f.label}
-          placeholder={`Select or enter ${f.label.toLowerCase()}`}
+          placeholder={`Select ${f.label.toLowerCase()}`}
           style={{ height: 40, borderRadius: 7 }}
           onChange={(selected) => {
             onFieldChange(f.key, selected);
@@ -658,6 +658,11 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                               </div>
                             ))}
                           </div>
+                          {table.name === 'PurchaseOrder' && (
+                            <p><b>PO value in ₹: {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
+                              ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+                              : 'enter PO value and rate'}</b></p>
+                          )}
                           {i > 0 && (
                             <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
                               <Trash2 size={15} /> Remove

@@ -11,8 +11,8 @@ from fastapi.responses import FileResponse
 
 from config.db_config import get_connection
 from config.settings import DB_TABLES, DOCS_ROOT, MASTER_DB, MASTER_TABLES, MAX_UPLOAD_BYTES, REGISTER_TABLES
-from routes.shipment_routes import require_writer
 from utils.auth_helper import get_current_user
+from utils.roles import require_writer
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/register", tags=["Import Register"])
@@ -58,6 +58,7 @@ def list_register(_user: dict = Depends(get_current_user)):
     boe_tbl = DB_TABLES["register_bill_of_entry"]
     cha_tbl = DB_TABLES["register_cha_agent"]
     bank_tbl = DB_TABLES["register_bank_details"]
+    currency_tbl = MASTER_TABLES["currencies"]["table"]
     conn = _open()
     try:
         cur = conn.cursor(dictionary=True)
@@ -78,6 +79,9 @@ def list_register(_user: dict = Depends(get_current_user)):
                    {_joined('BOENumber', boe_tbl)} AS BOENos,
                    {_joined('BOEDate', boe_tbl)} AS BOEDates,
                    {_joined('CHAAgentName', cha_tbl)} AS CHAName,
+                   (SELECT ROUND(SUM(p.TotalPOValue * COALESCE(p.ExchangeRate, IF(p.POCurrency = 'INR', 1, c.RateToINR))), 2)
+                      FROM `{po_tbl}` p LEFT JOIN `{currency_tbl}` c ON c.Name = p.POCurrency
+                     WHERE p.ShipmentNo = s.ShipmentNo) AS ValueINR,
                    (SELECT MIN(POCreatedDate) FROM `{po_tbl}` p WHERE p.ShipmentNo = s.ShipmentNo) AS FirstPODate,
                    (SELECT MIN(DueDateOfPayment) FROM `{ci_tbl}` c WHERE c.ShipmentNo = s.ShipmentNo) AS DueDate,
                    EXISTS(SELECT 1 FROM `{bank_tbl}` b WHERE b.ShipmentNo = s.ShipmentNo AND b.RemittanceDate IS NOT NULL) AS Remitted
