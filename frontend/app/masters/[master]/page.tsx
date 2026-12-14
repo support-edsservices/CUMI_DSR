@@ -8,6 +8,7 @@ import { AlertCircle, ArrowLeft, CheckCircle, Loader2, Pencil, Plus, RefreshCw, 
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import { MASTER_LABELS, MASTER_TYPES, type MasterEntry, type MasterType } from '@/data/masterData';
+import PaymentRuleFields, { EMPTY_RULE } from './PaymentRuleFields';
 
 function isMasterType(value: string): value is MasterType {
   return MASTER_TYPES.includes(value as MasterType);
@@ -33,6 +34,7 @@ export default function MasterEntryPage() {
   const [editingEntry, setEditingEntry] = useState<MasterEntry | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [rule, setRule] = useState(EMPTY_RULE);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -64,6 +66,7 @@ export default function MasterEntryPage() {
     setEditingEntry(null);
     setName('');
     setCode('');
+    setRule(EMPTY_RULE);
     setSearchTerm('');
   }, [masterType]);
 
@@ -119,6 +122,9 @@ export default function MasterEntryPage() {
           body: JSON.stringify({
             name: name.trim(),
             ...(hasCode ? { code: code.trim() || null } : {}),
+            ...(masterType === 'payment-terms' && rule.basis
+              ? { basis: rule.basis, days: Number(rule.days) || 0, percentage: rule.basis === 'NONE' ? null : Number(rule.percentage) }
+              : {}),
           }),
         },
       );
@@ -126,6 +132,7 @@ export default function MasterEntryPage() {
       const savedName = name.trim();
       setName('');
       setCode('');
+    setRule(EMPTY_RULE);
       setEditingEntry(null);
       setNotice({ type: 'success', text: `${title} entry ${editingEntry ? 'updated' : 'added'}: ${savedName}.` });
       await loadEntries();
@@ -140,6 +147,8 @@ export default function MasterEntryPage() {
     setEditingEntry(entry);
     setName(entry.name);
     setCode(entry.code ?? '');
+    const saved = entry as MasterEntry & { percentage?: number | null; days?: number | null; basis?: string | null };
+    setRule({ percentage: String(saved.percentage ?? 100), days: String(saved.days ?? 0), basis: saved.basis ?? '' });
     setNotice(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -148,6 +157,7 @@ export default function MasterEntryPage() {
     setEditingEntry(null);
     setName('');
     setCode('');
+    setRule(EMPTY_RULE);
   };
 
   const setEntryActive = async (entry: MasterEntry, active: boolean) => {
@@ -260,6 +270,9 @@ export default function MasterEntryPage() {
                 style={inputStyle}
               />
             </div>
+          )}
+          {masterType === 'payment-terms' && (
+            <PaymentRuleFields rule={rule} onChange={(next, generated) => { setRule(next); setName(generated); }} />
           )}
           <div style={{ flex: '1 1 260px' }}>
             <label htmlFor="master-name-input" style={labelStyle}>

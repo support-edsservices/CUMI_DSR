@@ -62,7 +62,6 @@ function toShipments(items: Item[]): Shipment[] {
 export function useShipments() {
   const { fetchWithAuth } = useAuth();
   const [shipments, setShipments] = useState<Shipment[]>([]);
-  const [rates, setRates] = useState<Record<string, string | null>>({});
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -72,7 +71,6 @@ export function useShipments() {
       if (!res.ok) throw new Error(`server returned ${res.status}`);
       const data = await res.json();
       setShipments(toShipments(data.items));
-      setRates(data.rates);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request failed');
     } finally {
@@ -82,13 +80,7 @@ export function useShipments() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  const saveRate = async (code: string, rate: number) => {
-    const res = await fetchWithAuth(`${API}/rates/${code}`, {
-      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rate }),
-    });
-    if (res.ok) await load();
-  };
-  return { shipments, ready, error, rates, saveRate };
+  return { shipments, ready, error };
 }
 
 /* helpers the dashboard calls */

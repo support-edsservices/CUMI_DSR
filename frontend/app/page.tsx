@@ -1446,7 +1446,7 @@ function PaymentDonut({ data }: { data: Shipment[] }) {
   }, [data]);
 
   const total = data.length;
-  const slices = PAYMENT_STATUSES.map((status:any) => ({
+  const slices = PAYMENT_STATUSES.map((status) => ({
     name: status, value: counts[status], color: PAYMENT_STATUS_COLOR[status],
   }));
 

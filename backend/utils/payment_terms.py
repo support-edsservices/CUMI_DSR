@@ -32,9 +32,22 @@ def classify(term: str | None) -> tuple[str, int | None, str | None]:
     return "REVIEW", None, None
 
 
-def due_date(term, delivery=None, pi=None, invoice=None, bl=None, boe=None) -> date | None:
-    category, days, base = classify(term)
+def from_master(row: dict | None, term: str | None) -> tuple[str, int | None, str | None]:
+    """Use the rule saved in the Payment Terms master; fall back to reading the text."""
+    basis = (row or {}).get("Basis")
+    if not basis:
+        return classify(term)
+    days = row.get("Days") or 0
+    if basis == "NONE":
+        return "NO_PAYMENT", None, None
+    if days or basis in ("BL", "BOE"):
+        return "NET_DAYS", days, basis
+    return {"DELIVERY": "BEFORE_DELIVERY", "PI": "AGAINST_PI", "INVOICE": "AGAINST_INVOICE"}[basis], None, None
+
+
+def due_date(rule, delivery=None, pi=None, invoice=None, bl=None, boe=None) -> date | None:
+    category, days, base = rule
     if category == "NET_DAYS":
-        start = {"BL": bl, "INVOICE": invoice, "BOE": boe}[base]
+        start = {"DELIVERY": delivery, "PI": pi, "BL": bl, "INVOICE": invoice, "BOE": boe}[base]
         return start + timedelta(days=days) if start else None
     return {"BEFORE_DELIVERY": delivery, "AGAINST_PI": pi, "AGAINST_INVOICE": invoice}.get(category)

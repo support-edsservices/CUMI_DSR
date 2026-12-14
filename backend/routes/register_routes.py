@@ -58,7 +58,6 @@ def list_register(_user: dict = Depends(get_current_user)):
     boe_tbl = DB_TABLES["register_bill_of_entry"]
     cha_tbl = DB_TABLES["register_cha_agent"]
     bank_tbl = DB_TABLES["register_bank_details"]
-    currency_tbl = MASTER_TABLES["currencies"]["table"]
     conn = _open()
     try:
         cur = conn.cursor(dictionary=True)
@@ -79,8 +78,8 @@ def list_register(_user: dict = Depends(get_current_user)):
                    {_joined('BOENumber', boe_tbl)} AS BOENos,
                    {_joined('BOEDate', boe_tbl)} AS BOEDates,
                    {_joined('CHAAgentName', cha_tbl)} AS CHAName,
-                   (SELECT ROUND(SUM(p.TotalPOValue * COALESCE(p.ExchangeRate, IF(p.POCurrency = 'INR', 1, c.RateToINR))), 2)
-                      FROM `{po_tbl}` p LEFT JOIN `{currency_tbl}` c ON c.Name = p.POCurrency
+                   (SELECT ROUND(SUM(p.TotalPOValue * IF(p.POCurrency = 'INR', 1, p.ExchangeRate)), 2)
+                      FROM `{po_tbl}` p
                      WHERE p.ShipmentNo = s.ShipmentNo) AS ValueINR,
                    (SELECT MIN(POCreatedDate) FROM `{po_tbl}` p WHERE p.ShipmentNo = s.ShipmentNo) AS FirstPODate,
                    (SELECT MIN(DueDateOfPayment) FROM `{ci_tbl}` c WHERE c.ShipmentNo = s.ShipmentNo) AS DueDate,

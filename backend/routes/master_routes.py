@@ -16,6 +16,17 @@ router = APIRouter(prefix="/api/masters", tags=["Master Data"])
 class MasterEntryInput(BaseModel):
     name: str = Field(..., min_length=1, max_length=200)
     code: str | None = Field(default=None, max_length=30)
+    percentage: float | None = Field(default=None, gt=0, le=100)
+    days: int | None = Field(default=None, ge=0, le=730)
+    basis: str | None = Field(default=None, pattern="^(DELIVERY|PI|INVOICE|BL|BOE|NONE)$")
+
+
+def _save_rule(cursor, master_type: str, table: str, entry_id: int, data: MasterEntryInput) -> None:
+    if master_type == "payment-terms":
+        cursor.execute(
+            f"UPDATE `{table}` SET Percentage = %s, Days = %s, Basis = %s WHERE Id = %s",
+            (data.percentage, data.days, data.basis, entry_id),
+        )
 
 
 def _connection():
@@ -70,6 +81,10 @@ def _serialize_row(row: dict[str, Any], has_code: bool) -> dict[str, Any]:
     }
     if has_code:
         item["code"] = row.get("Code") or ""
+    if "Basis" in row:
+        item["percentage"] = float(row["Percentage"]) if row["Percentage"] is not None else None
+        item["days"] = row["Days"]
+        item["basis"] = row["Basis"]
     return item
 
 
@@ -83,7 +98,7 @@ def list_all_active_masters(_user: dict[str, Any] = Depends(get_current_user)):
         for slug, cfg in MASTER_TABLES.items():
             table = str(cfg["table"])
             has_code = bool(cfg.get("has_code"))
-            cols = "Id, Code, Name, IsActive, CreatedAt, UpdatedAt" if has_code else "Id, Name, IsActive, CreatedAt, UpdatedAt"
+            cols = "*"
             cursor.execute(f"SELECT {cols} FROM `{table}` WHERE IsActive = 1 ORDER BY Name ASC")
             result[slug] = [_serialize_row(r, has_code) for r in cursor.fetchall()]
         return result
@@ -105,7 +120,7 @@ def list_master_entries(
     cfg = _master_cfg(master_type)
     table = str(cfg["table"])
     has_code = bool(cfg.get("has_code"))
-    cols = "Id, Code, Name, IsActive, CreatedAt, UpdatedAt" if has_code else "Id, Name, IsActive, CreatedAt, UpdatedAt"
+    cols = "*"
     where = "WHERE IsActive = 1" if active_only else ""
     conn = _connection()
     cursor = None
@@ -146,8 +161,10 @@ def create_master_entry(
                 f"INSERT INTO `{table}` (Name, CreatedBy) VALUES (%s, %s)",
                 (name, _actor(user)),
             )
+        new_id = int(cursor.lastrowid)
+        _save_rule(cursor, master_type, table, new_id, data)
         conn.commit()
-        return {"id": int(cursor.lastrowid), "name": name, **({"code": code or ""} if has_code else {}), "is_active": True}
+        return {"id": new_id, "name": name, **({"code": code or ""} if has_code else {}), "is_active": True}
     except mysql.connector.IntegrityError as exc:
         conn.rollback()
         raise HTTPException(status_code=409, detail="An entry with this name or code already exists") from exc
@@ -181,7 +198,10 @@ def update_master_entry(
         else:
             cursor.execute(f"UPDATE `{table}` SET Name = %s WHERE Id = %s", (name, entry_id))
         if cursor.rowcount == 0:
-            raise HTTPException(status_code=404, detail="Master entry not found")
+            cursor.execute(f"SELECT Id FROM `{table}` WHERE Id = %s", (entry_id,))
+            if cursor.fetchone() is None:
+                raise HTTPException(status_code=404, detail="Master entry not found")
+        _save_rule(cursor, master_type, table, entry_id, data)
         conn.commit()
         return {"id": entry_id, "name": name, **({"code": code or ""} if has_code else {})}
     except HTTPException:

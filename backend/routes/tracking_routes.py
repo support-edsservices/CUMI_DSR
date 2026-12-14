@@ -1,13 +1,11 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
 
 from config.db_config import get_connection
 from config.settings import MASTER_DB, MASTER_TABLES, REGISTER_TABLES
 from utils.auth_helper import get_current_user
-from utils.payment_terms import LABELS, classify, due_date
-from utils.roles import require_writer
+from utils.payment_terms import LABELS, due_date, from_master
 
 router = APIRouter(prefix="/api/tracking", tags=["Tracking"])
 
@@ -37,9 +35,8 @@ def tracking(_user: dict = Depends(get_current_user)):
         for name in ("ProformaInvoice", "CommercialInvoice", "Transport", "BillOfEntry", "BankDetails", "CHAAgent"):
             for row in fetch(f"SELECT * FROM `{t[name]}` ORDER BY Id"):
                 child.setdefault((name, row["ShipmentNo"]), []).append(row)
-        currency_table = MASTER_TABLES["currencies"]["table"]
-        rates = {r["Name"]: r["RateToINR"] for r in fetch(
-            f"SELECT Name, RateToINR FROM `{currency_table}` WHERE IsActive = 1")}
+        terms = {r["Name"].strip().lower(): r for r in fetch(
+            f"SELECT * FROM `{MASTER_TABLES['payment-terms']['table']}`")}
     finally:
         conn.close()
 
@@ -47,7 +44,7 @@ def tracking(_user: dict = Depends(get_current_user)):
     for p in pos:
         po_count[p["ShipmentNo"]] = po_count.get(p["ShipmentNo"], 0) + 1
 
-    today, items, used = date.today(), [], set()
+    today, items = date.today(), []
     for p in [*pos, *({"ShipmentNo": n} for n in shipments if n not in po_count)]:
         no = p["ShipmentNo"]
         if no not in shipments:
@@ -63,9 +60,10 @@ def tracking(_user: dict = Depends(get_current_user)):
             return min(found) if found else None
 
         term = p.get("PaymentTerms")
-        category = classify(term)[0]
+        rule = from_master(terms.get((term or "").strip().lower()), term)
+        category = rule[0]
         due = due_date(
-            term,
+            rule,
             delivery=p.get("DeliveryDateETD") or p.get("ExpectedDateETA"),
             pi=first("ProformaInvoice", "ProformaInvoiceDate"),
             invoice=first("CommercialInvoice", "CommercialInvoiceDate"),
@@ -85,9 +83,8 @@ def tracking(_user: dict = Depends(get_current_user)):
             state = "PENDING"
 
         currency = (p.get("POCurrency") or "").upper()
-        rate = p.get("ExchangeRate") or (1 if currency == "INR" else rates.get(currency))
+        rate = 1 if currency == "INR" else p.get("ExchangeRate")
         value = p.get("TotalPOValue")
-        used.add(currency)
         s = shipments[no]
         def text(name, *cols):
             found = []
@@ -119,21 +116,4 @@ def tracking(_user: dict = Depends(get_current_user)):
             "payment": state, "value": value, "currency": currency,
             "valueINR": round(float(value) * float(rate), 2) if value is not None and rate else None,
         })
-    return {"items": items, "rates": {c: rates.get(c) for c in sorted(used | set(rates)) if c and c != "INR"}}
-
-
-class RateInput(BaseModel):
-    rate: float = Field(gt=0, lt=1_000_000)
-
-
-@router.put("/rates/{code}")
-def set_rate(code: str, data: RateInput, _user: dict = Depends(require_writer)):
-    conn = _open()
-    try:
-        cur = conn.cursor()
-        cur.execute(f"UPDATE `{MASTER_TABLES['currencies']['table']}` SET RateToINR = %s WHERE Name = %s",
-                    (data.rate, code.upper()))
-        conn.commit()
-        return {"code": code.upper(), "rate": data.rate}
-    finally:
-        conn.close()
+    return {"items": items}
