@@ -1,3 +1,4 @@
+# backend/routes/tracking_routes.py  (replace the whole file)
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -59,6 +60,14 @@ def tracking(_user: dict = Depends(get_current_user)):
             found = [r[c] for r in rows(name) for c in cols if r.get(c)]
             return min(found) if found else None
 
+        def text(name, *cols):
+            found = []
+            for r in rows(name):
+                v = next((r[c] for c in cols if r.get(c)), None)
+                if v and str(v) not in found:
+                    found.append(str(v))
+            return ", ".join(found)
+
         term = p.get("PaymentTerms")
         rule = from_master(terms.get((term or "").strip().lower()), term)
         category = rule[0]
@@ -70,9 +79,10 @@ def tracking(_user: dict = Depends(get_current_user)):
             bl=first("Transport", "BLDate", "BL_MAWBDate"),
             boe=first("BillOfEntry", "BOEDate"),
         )
+        pi_term = category == "AGAINST_PI" or rule[2] == "PI"
         paid = (p.get("PaymentStatus") == "Paid"
                 or first("BankDetails", "RemittanceDate") is not None
-                or (category == "AGAINST_PI" and any(r.get("IsPaymentCompleted") for r in rows("ProformaInvoice"))))
+                or (pi_term and any(r.get("IsPaymentCompleted") for r in rows("ProformaInvoice"))))
         if category == "NO_PAYMENT" or p.get("PaymentStatus") == "Sample":
             state = "NOT_REQUIRED"
         elif paid:
@@ -86,31 +96,26 @@ def tracking(_user: dict = Depends(get_current_user)):
         rate = 1 if currency == "INR" else p.get("ExchangeRate")
         value = p.get("TotalPOValue")
         s = shipments[no]
-        def text(name, *cols):
-            found = []
-            for r in rows(name):
-                v = next((r[c] for c in cols if r.get(c)), None)
-                if v and str(v) not in found:
-                    found.append(str(v))
-            return ", ".join(found)
 
         items.append({
-            "country": p.get("CountryOfOrigin"), "materialId": s.get("Category"),
-            "cha": text("CHAAgent", "CHAAgentName"), "poDate": p.get("POCreatedDate"),
+            "shipmentNo": no, "poNumber": p.get("PONumber"),
+            "supplier": p.get("VendorName") or s.get("Supplier"),
+            "material": s.get("Material"), "materialId": s.get("Category"), "status": s.get("Status"),
+            "country": p.get("CountryOfOrigin"), "poDate": p.get("POCreatedDate"),
+            "cha": text("CHAAgent", "CHAAgentName"),
             "invoiceNo": text("CommercialInvoice", "CommercialInvoiceNo"),
             "invoiceDate": first("CommercialInvoice", "CommercialInvoiceDate"),
             "proformaInvoiceNo": text("ProformaInvoice", "ProformaInvoiceNo"),
             "proformaInvoiceDate": first("ProformaInvoice", "ProformaInvoiceDate"),
-            "blNo": text("Transport", "BLNo", "BL_MAWBNo"), "blDate": first("Transport", "BLDate", "BL_MAWBDate"),
+            "blNo": text("Transport", "BLNo", "BL_MAWBNo"),
+            "blDate": first("Transport", "BLDate", "BL_MAWBDate"),
             "modeOfShipment": text("Transport", "ShipmentMode"),
-            "portOfLoading": text("Transport", "PortOfDispatch"), "portOfLanding": text("Transport", "PortOfDelivery"),
+            "portOfLoading": text("Transport", "PortOfDispatch"),
+            "portOfLanding": text("Transport", "PortOfDelivery"),
             "etd": p.get("DeliveryDateETD"), "eta": p.get("ExpectedDateETA"),
             "boeNo": text("BillOfEntry", "BOENumber"), "boeDate": first("BillOfEntry", "BOEDate"),
             "bankReferenceNo": text("BankDetails", "RemittanceNo"),
-            "paymentStatus": p.get("PaymentStatus"),
-            "shipmentNo": no, "poNumber": p.get("PONumber"),
-            "supplier": p.get("VendorName") or s.get("Supplier"),
-            "material": s.get("Material"), "status": s.get("Status"),
+            "paymentStatus": "2 Way" if category == "TWO_WAY" else p.get("PaymentStatus"),
             "term": term, "category": category, "categoryLabel": LABELS[category],
             "dueDate": due, "daysLeft": (due - today).days if due else None,
             "payment": state, "value": value, "currency": currency,

@@ -18,16 +18,24 @@ class MasterEntryInput(BaseModel):
     code: str | None = Field(default=None, max_length=30)
     percentage: float | None = Field(default=None, gt=0, le=100)
     days: int | None = Field(default=None, ge=0, le=730)
-    basis: str | None = Field(default=None, pattern="^(DELIVERY|PI|INVOICE|BL|BOE|NONE)$")
+    basis: str | None = Field(default=None, pattern="^(DELIVERY|PI|INVOICE|BL|BOE|NONE|TWOWAY)$")
 
 
+# backend/routes/master_routes.py  (replace only _save_rule)
 def _save_rule(cursor, master_type: str, table: str, entry_id: int, data: MasterEntryInput) -> None:
-    if master_type == "payment-terms":
-        cursor.execute(
-            f"UPDATE `{table}` SET Percentage = %s, Days = %s, Basis = %s WHERE Id = %s",
-            (data.percentage, data.days, data.basis, entry_id),
-        )
-
+    if master_type != "payment-terms":
+        return
+    has_days, has_pct = bool(data.days), data.percentage is not None
+    if data.basis in ("NONE", "TWOWAY"):
+        ok = not has_days and not has_pct
+    else:
+        ok = data.basis is not None and has_days != has_pct
+    if not ok:
+        raise HTTPException(422, "Choose either days or percentage for this payment term, not both")
+    cursor.execute(
+        f"UPDATE `{table}` SET Percentage = %s, Days = %s, Basis = %s WHERE Id = %s",
+        (data.percentage, data.days, data.basis, entry_id),
+    )
 
 def _connection():
     conn = get_connection(MASTER_DB)

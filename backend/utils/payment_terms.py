@@ -1,3 +1,4 @@
+# backend/utils/payment_terms.py  (replace the whole file)
 """Single place for the payment-term rules."""
 import re
 from datetime import date, timedelta
@@ -8,18 +9,23 @@ LABELS = {
     "AGAINST_INVOICE": "Pay by invoice date",
     "NET_DAYS": "Pay within days",
     "NO_PAYMENT": "No payment needed",
+    "TWO_WAY": "2 Way",
     "REVIEW": "Term not recognised",
 }
 
 
 def classify(term: str | None) -> tuple[str, int | None, str | None]:
-    """Return (category, days, base) where base is BL, INVOICE or BOE."""
+    """Return (category, days, base) by reading the term text."""
     t = " ".join((term or "").lower().split())
-    if re.search(r"free (replacement|sample)|no payment", t):
+    if re.search(r"sample|free replacement|no payment", t):
         return "NO_PAYMENT", None, None
+    if re.search(r"\b2 ?(way|pay)\b", t):
+        return "TWO_WAY", None, None
     m = re.search(r"(\d+)\s*days?\b", t)
     if m:
-        for base, pattern in (("BL", r"lading|\bb/?l\b|awb"), ("BOE", r"\bboe\b|bill of entry"), ("INVOICE", r"invoice")):
+        for base, pattern in (("BL", r"lading|\bb/?l\b|awb"), ("BOE", r"\bboe\b|bill of entry"),
+                              ("PI", r"\bpi\b|pro ?forma|performa"), ("INVOICE", r"invoice"),
+                              ("DELIVERY", r"deliver|dispatch")):
             if re.search(pattern, t):
                 return "NET_DAYS", int(m[1]), base
         return "REVIEW", None, None
@@ -37,9 +43,11 @@ def from_master(row: dict | None, term: str | None) -> tuple[str, int | None, st
     basis = (row or {}).get("Basis")
     if not basis:
         return classify(term)
-    days = row.get("Days") or 0
+    if basis == "TWOWAY":
+        return "TWO_WAY", None, None
     if basis == "NONE":
         return "NO_PAYMENT", None, None
+    days = row.get("Days") or 0
     if days or basis in ("BL", "BOE"):
         return "NET_DAYS", days, basis
     return {"DELIVERY": "BEFORE_DELIVERY", "PI": "AGAINST_PI", "INVOICE": "AGAINST_INVOICE"}[basis], None, None

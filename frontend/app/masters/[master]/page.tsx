@@ -8,7 +8,7 @@ import { AlertCircle, ArrowLeft, CheckCircle, Loader2, Pencil, Plus, RefreshCw, 
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import { MASTER_LABELS, MASTER_TYPES, type MasterEntry, type MasterType } from '@/data/masterData';
-import PaymentRuleFields, { EMPTY_RULE } from './PaymentRuleFields';
+import PaymentRuleFields, { EMPTY_RULE, ruleBody, ruleFrom } from './PaymentRuleFields';
 
 function isMasterType(value: string): value is MasterType {
   return MASTER_TYPES.includes(value as MasterType);
@@ -122,9 +122,7 @@ export default function MasterEntryPage() {
           body: JSON.stringify({
             name: name.trim(),
             ...(hasCode ? { code: code.trim() || null } : {}),
-            ...(masterType === 'payment-terms' && rule.basis
-              ? { basis: rule.basis, days: Number(rule.days) || 0, percentage: rule.basis === 'NONE' ? null : Number(rule.percentage) }
-              : {}),
+            ...(masterType === 'payment-terms' ? ruleBody(rule) : {}),
           }),
         },
       );
@@ -147,8 +145,7 @@ export default function MasterEntryPage() {
     setEditingEntry(entry);
     setName(entry.name);
     setCode(entry.code ?? '');
-    const saved = entry as MasterEntry & { percentage?: number | null; days?: number | null; basis?: string | null };
-    setRule({ percentage: String(saved.percentage ?? 100), days: String(saved.days ?? 0), basis: saved.basis ?? '' });
+    setRule(ruleFrom(entry));
     setNotice(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -284,9 +281,10 @@ export default function MasterEntryPage() {
               maxLength={masterType === 'currencies' ? 3 : 200}
               value={name}
               onChange={(e) => setName(masterType === 'currencies' ? e.target.value.toUpperCase() : e.target.value)}
-              placeholder={masterType === 'currencies' ? '3-letter code (e.g. USD)' : `Enter ${title.toLowerCase()} name`}
+              placeholder={masterType === 'payment-terms' ? 'Filled from your choices' : masterType === 'currencies' ? '3-letter code (e.g. USD)' : `Enter ${title.toLowerCase()} name`}
               style={inputStyle}
               required
+              readOnly={masterType === 'payment-terms'}
             />
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
