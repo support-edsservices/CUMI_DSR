@@ -12,6 +12,7 @@ import { TABLES, type Field, type FormData, type Row, type Table } from './schem
 
 const API = `${BASE_URL}/api/register`;
 const TITLES = [...TABLES.map((x) => x.title), 'Review and submit'];
+const CHILD_TABLES = new Set(TABLES.map((x) => x.name).filter((n) => n !== 'Shipment' && n !== 'PurchaseOrder'));
 
 const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
   Div: 'divisions',
@@ -79,40 +80,62 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     }
   };
 
-  const attachmentKey = (tableName: string, rowIndex: number, fieldKey: string) => `${tableName}-${rowIndex}-${fieldKey}`;
+  const attachmentKey = (tableName: string, rowKey: string | number, fieldKey: string) => `${tableName}:${rowKey}:${fieldKey}`;
 
-  const selectAttachment = (tableName: string, rowIndex: number, fieldKey: string, file: File) => {
-    setPendingFiles((prev) => ({ ...prev, [attachmentKey(tableName, rowIndex, fieldKey)]: file }));
+  const selectAttachment = (tableName: string, rowKey: string | number, fieldKey: string, file: File) => {
+    setPendingFiles((prev) => ({ ...prev, [attachmentKey(tableName, rowKey, fieldKey)]: file }));
   };
 
-  const clearAttachment = (tableName: string, rowIndex: number, fieldKey: string) => {
+  const clearAttachment = (tableName: string, rowKey: string | number, fieldKey: string, poIndex?: number, localIdx?: number) => {
     setPendingFiles((prev) => {
       const next = { ...prev };
-      delete next[attachmentKey(tableName, rowIndex, fieldKey)];
+      delete next[attachmentKey(tableName, rowKey, fieldKey)];
       return next;
     });
-    setValue(tableName, rowIndex, fieldKey, '');
+    if (poIndex !== undefined && localIdx !== undefined) {
+      setChildValue(tableName, poIndex, localIdx, fieldKey, '');
+    } else {
+      setValue(tableName, Number(rowKey), fieldKey, '');
+    }
   };
 
   const removeRow = (tableName: string, rowIndex: number) => {
-    setData((d) => ({ ...d, [tableName]: d[tableName].filter((_, x) => x !== rowIndex) }));
-    setPendingFiles((prev) => {
-      const next: Record<string, File> = {};
-      const prefix = `${tableName}-`;
-      for (const [k, f] of Object.entries(prev)) {
-        if (!k.startsWith(prefix)) {
-          next[k] = f;
-          continue;
+    setData((d) => {
+      const next: FormData = { ...d, [tableName]: (d[tableName] ?? []).filter((_, x) => x !== rowIndex) };
+      if (tableName === 'PurchaseOrder') {
+        for (const child of CHILD_TABLES) {
+          if (!next[child]) continue;
+          next[child] = next[child]
+            .filter((r) => Number(r.POIndex ?? 0) !== rowIndex)
+            .map((r) => {
+              const idx = Number(r.POIndex ?? 0);
+              return idx > rowIndex ? { ...r, POIndex: String(idx - 1) } : r;
+            });
         }
-        const rest = k.slice(prefix.length);
-        const sep = rest.indexOf('-');
-        const idx = Number(rest.slice(0, sep));
-        const fieldKey = rest.slice(sep + 1);
-        if (idx < rowIndex) next[k] = f;
-        else if (idx > rowIndex) next[attachmentKey(tableName, idx - 1, fieldKey)] = f;
       }
       return next;
     });
+    if (tableName === 'PurchaseOrder') {
+      setPendingFiles((prev) => {
+        const next: Record<string, File> = {};
+        for (const [k, f] of Object.entries(prev)) {
+          const [tbl, rk, fk] = k.split(':');
+          if (tbl === 'PurchaseOrder') {
+            const idx = Number(rk);
+            if (idx < rowIndex) next[k] = f;
+            else if (idx > rowIndex) next[attachmentKey(tbl, idx - 1, fk)] = f;
+          } else if (CHILD_TABLES.has(tbl)) {
+            const [pStr, lStr] = rk.split('-');
+            const pIdx = Number(pStr);
+            if (pIdx < rowIndex) next[k] = f;
+            else if (pIdx > rowIndex) next[attachmentKey(tbl, `${pIdx - 1}-${lStr}`, fk)] = f;
+          } else {
+            next[k] = f;
+          }
+        }
+        return next;
+      });
+    }
   };
 
   useEffect(() => {
@@ -122,10 +145,36 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
         const res = await fetchWithAuth(`${API}/${encodeURIComponent(shipmentNo)}`);
         if (!res.ok) throw new Error();
         const json: Record<string, Record<string, unknown>[]> = await res.json();
-        setData(Object.fromEntries(Object.entries(json).map(([name, rows]) => [
+        const poList = json.PurchaseOrder ?? [];
+        const poNoToIndex = new Map<string, number>();
+        poList.forEach((po, idx) => {
+          const poNum = po.PONumber == null ? '' : String(po.PONumber).trim();
+          if (poNum && !poNoToIndex.has(poNum)) poNoToIndex.set(poNum, idx);
+        });
+        const maxPoIdx = Math.max(0, poList.length - 1);
+        const proformaPoIndices = new Set<number>();
+        const mappedEntries = Object.entries(json).map(([name, rows]) => [
           name,
-          rows.map((r) => Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? '' : String(v)]))),
-        ])));
+          rows.map((r, idx) => {
+            const mapped = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v == null ? '' : String(v)]));
+            if (CHILD_TABLES.has(name)) {
+              const poNoKey = (mapped.PO_No ?? '').trim();
+              const resolved = poNoKey && poNoToIndex.has(poNoKey)
+                ? poNoToIndex.get(poNoKey)!
+                : Math.min(idx, maxPoIdx);
+              mapped.POIndex = String(resolved);
+              if (name === 'ProformaInvoice') proformaPoIndices.add(resolved);
+            }
+            return mapped;
+          }),
+        ]);
+        const mappedObj = Object.fromEntries(mappedEntries) as FormData;
+        if (mappedObj.PurchaseOrder) {
+          mappedObj.PurchaseOrder = mappedObj.PurchaseOrder.map((po, idx) =>
+            proformaPoIndices.has(idx) ? { ...po, HasProformaInvoice: '1' } : po
+          );
+        }
+        setData(mappedObj);
       } catch {
         setLoadFailed(true);
       } finally {
@@ -144,6 +193,68 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       return { ...d, [name]: rows };
     });
 
+  const childRowsForPO = (name: string, poIndex: number): Row[] => {
+    const matched = (data[name] ?? []).filter((r) => Number(r.POIndex ?? 0) === poIndex);
+    return matched.length ? matched : [{ POIndex: String(poIndex) }];
+  };
+
+  const setChildValue = (name: string, poIndex: number, localIdx: number, key: string, value: string) =>
+    setData((d) => {
+      const all = [...(d[name] ?? [])];
+      const matchingIndices = all.reduce<number[]>((acc, r, idx) => {
+        if (Number(r.POIndex ?? 0) === poIndex) acc.push(idx);
+        return acc;
+      }, []);
+      while (matchingIndices.length <= localIdx) {
+        all.push({ POIndex: String(poIndex) });
+        matchingIndices.push(all.length - 1);
+      }
+      const targetIdx = matchingIndices[localIdx];
+      all[targetIdx] = { ...all[targetIdx], POIndex: String(poIndex), [key]: value };
+      return { ...d, [name]: all };
+    });
+
+  const addChildRowForPO = (name: string, poIndex: number) =>
+    setData((d) => {
+      const existing = d[name] ?? [];
+      const hasAny = existing.some((r) => Number(r.POIndex ?? 0) === poIndex);
+      const additions = hasAny ? [{ POIndex: String(poIndex) }] : [{ POIndex: String(poIndex) }, { POIndex: String(poIndex) }];
+      return { ...d, [name]: [...existing, ...additions] };
+    });
+
+  const removeChildRowForPO = (name: string, poIndex: number, localIdx: number) => {
+    setData((d) => {
+      const all = [...(d[name] ?? [])];
+      let seen = 0;
+      const filtered = all.filter((r) => {
+        if (Number(r.POIndex ?? 0) !== poIndex) return true;
+        const keep = seen !== localIdx;
+        seen += 1;
+        return keep;
+      });
+      return { ...d, [name]: filtered };
+    });
+    setPendingFiles((prev) => {
+      const next: Record<string, File> = {};
+      for (const [k, f] of Object.entries(prev)) {
+        const [tbl, rk, fk] = k.split(':');
+        if (tbl !== name) {
+          next[k] = f;
+          continue;
+        }
+        const [pStr, lStr] = rk.split('-');
+        if (Number(pStr) !== poIndex) {
+          next[k] = f;
+          continue;
+        }
+        const lIdx = Number(lStr);
+        if (lIdx < localIdx) next[k] = f;
+        else if (lIdx > localIdx) next[attachmentKey(tbl, `${poIndex}-${lIdx - 1}`, fk)] = f;
+      }
+      return next;
+    });
+  };
+
   const go = (i: number) => {
     // the view keeps earlier sections open; the entry form opens one at a time
     setOpenList((list) => (readOnly ? [...new Set([...list, i])] : [i]));
@@ -153,8 +264,18 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     setOpenList((list) => (list.includes(i) ? list.filter((x) => x !== i) : readOnly ? [...list, i] : [i]));
   };
   const progress = (table: Table): 'done' | 'part' | 'none' => {
-    const rows = data[table.name] ?? [];
     const keys = table.fields.filter((f) => f.type !== 'c' && f.type !== 'f').map((f) => f.key);
+    if (CHILD_TABLES.has(table.name)) {
+      const poList = rowsOf('PurchaseOrder');
+      const targetPOs = table.name === 'ProformaInvoice'
+        ? poList.map((po, idx) => ({ po, idx })).filter(({ po }) => po.HasProformaInvoice === '1')
+        : poList.map((po, idx) => ({ po, idx }));
+      if (!targetPOs.length) return 'none';
+      const relevantRows = targetPOs.flatMap(({ idx }) => childRowsForPO(table.name, idx));
+      if (!relevantRows.some((r) => keys.some((k) => r[k]))) return 'none';
+      return relevantRows.every((r) => keys.every((k) => r[k])) ? 'done' : 'part';
+    }
+    const rows = data[table.name] ?? [];
     if (!rows.some((r) => keys.some((k) => r[k]))) return 'none';
     return rows.every((r) => keys.every((k) => r[k])) ? 'done' : 'part';
   };
@@ -172,14 +293,28 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       const payload: FormData = Object.fromEntries(
         Object.entries(data).map(([k, rows]) => [k, rows.map((r) => ({ ...r }))])
       );
+      const poList = payload.PurchaseOrder ?? [];
+      if (payload.ProformaInvoice) {
+        payload.ProformaInvoice = payload.ProformaInvoice.filter((r) => {
+          const poIdx = Number(r.POIndex ?? 0);
+          return poList[poIdx]?.HasProformaInvoice === '1';
+        });
+      }
+      for (const child of CHILD_TABLES) {
+        if (!payload[child]) continue;
+        payload[child] = payload[child].map((r) => {
+          const poIdx = Number(r.POIndex ?? 0);
+          const poNum = (poList[poIdx]?.PONumber ?? '').trim();
+          return poNum ? { ...r, PO_No: poNum } : r;
+        });
+      }
+      if (payload.PurchaseOrder) {
+        payload.PurchaseOrder = payload.PurchaseOrder.map(({ HasProformaInvoice: _uiOnly, ...rest }) => rest);
+      }
       const pendingEntries = Object.entries(pendingFiles);
       if (pendingEntries.length) {
         for (const [key, file] of pendingEntries) {
-          const firstSep = key.indexOf('-');
-          const lastSep = key.lastIndexOf('-');
-          const tableName = key.slice(0, firstSep);
-          const rowIndex = Number(key.slice(firstSep + 1, lastSep));
-          const fieldKey = key.slice(lastSep + 1);
+          const [tableName, rowKey, fieldKey] = key.split(':');
           const form = new window.FormData();
           form.append('file', file);
           const upRes = await fetchWithAuth(
@@ -190,9 +325,29 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           if (!upRes.ok) {
             throw new Error(typeof upJson.detail === 'string' ? upJson.detail : `Could not upload ${file.name}.`);
           }
-          const rows = payload[tableName]?.length ? [...payload[tableName]] : [{}];
-          rows[rowIndex] = { ...rows[rowIndex], [fieldKey]: upJson.absoluteUrl ?? upJson.url ?? '' };
-          payload[tableName] = rows;
+          const uploadedUrl = upJson.absoluteUrl ?? upJson.url ?? '';
+          if (CHILD_TABLES.has(tableName)) {
+            const [pStr, lStr] = rowKey.split('-');
+            const poIndex = Number(pStr);
+            const localIdx = Number(lStr);
+            const all = [...(payload[tableName] ?? [])];
+            const matchingIndices = all.reduce<number[]>((acc, r, idx) => {
+              if (Number(r.POIndex ?? 0) === poIndex) acc.push(idx);
+              return acc;
+            }, []);
+            while (matchingIndices.length <= localIdx) {
+              all.push({ POIndex: String(poIndex) });
+              matchingIndices.push(all.length - 1);
+            }
+            const targetIdx = matchingIndices[localIdx];
+            all[targetIdx] = { ...all[targetIdx], POIndex: String(poIndex), [fieldKey]: uploadedUrl };
+            payload[tableName] = all;
+          } else {
+            const rowIndex = Number(rowKey);
+            const rows = payload[tableName]?.length ? [...payload[tableName]] : [{}];
+            rows[rowIndex] = { ...rows[rowIndex], [fieldKey]: uploadedUrl };
+            payload[tableName] = rows;
+          }
         }
         setData(payload);
         setPendingFiles({});
@@ -215,12 +370,20 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     }
   };
 
-  const control = (table: Table, f: Field, i: number, row: Row) => {
+  const control = (
+    table: Table,
+    f: Field,
+    rowKey: string | number,
+    row: Row,
+    onFieldChange: (fieldKey: string, val: string) => void,
+    poIndex?: number,
+    localIdx?: number,
+  ) => {
     const common = {
-      id: `${table.name}-${f.key}-${i}`,
+      id: `${table.name}-${f.key}-${rowKey}`,
       className: 'sw-input',
       value: row[f.key] ?? '',
-      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setValue(table.name, i, f.key, e.target.value),
+      onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => onFieldChange(f.key, e.target.value),
     };
     const masterType = FIELD_MASTER_MAP[f.key];
     if (masterType) {
@@ -240,11 +403,11 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           placeholder={`Select or enter ${f.label.toLowerCase()}`}
           style={{ height: 40, borderRadius: 7 }}
           onChange={(selected) => {
-            setValue(table.name, i, f.key, selected);
+            onFieldChange(f.key, selected);
             const codeField = CODE_FIELD_FOR_MASTER[f.key];
             if (codeField) {
               const matched = entries.find((e) => e.name === selected);
-              if (matched?.code) setValue(table.name, i, codeField, matched.code);
+              if (matched?.code) onFieldChange(codeField, matched.code);
             }
           }}
         />
@@ -258,10 +421,10 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
         </select>
       );
     if (f.type === 'c')
-      return <input id={common.id} type="checkbox" checked={row[f.key] === '1'} onChange={(e) => setValue(table.name, i, f.key, e.target.checked ? '1' : '0')} />;
+      return <input id={common.id} type="checkbox" checked={row[f.key] === '1'} onChange={(e) => onFieldChange(f.key, e.target.checked ? '1' : '0')} />;
     if (f.type === 'f') {
       const uploadId = `${common.id}-file`;
-      const pending = pendingFiles[attachmentKey(table.name, i, f.key)];
+      const pending = pendingFiles[attachmentKey(table.name, rowKey, f.key)];
       const existingUrl = common.value;
       const savedName = existingUrl ? decodeURIComponent(existingUrl.split('/').pop() || 'Attachment').replace(/^[0-9a-f]{32}_/i, '') : '';
       return (
@@ -276,7 +439,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) selectAttachment(table.name, i, f.key, file);
+                if (file) selectAttachment(table.name, rowKey, f.key, file);
               }}
             />
           </label>
@@ -297,7 +460,12 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                   </a>
                 )
               )}
-              <button type="button" className="sw-file-action" title="Remove attachment" onClick={() => clearAttachment(table.name, i, f.key)}>
+              <button
+                type="button"
+                className="sw-file-action"
+                title="Remove attachment"
+                onClick={() => clearAttachment(table.name, rowKey, f.key, poIndex, localIdx)}
+              >
                 <X size={14} />
               </button>
             </span>
@@ -334,9 +502,45 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     return v;
   };
 
+  const poLabel = (poIdx: number) => {
+    const po = rowsOf('PurchaseOrder')[poIdx];
+    const poNum = po?.PONumber?.trim();
+    return poNum ? `PO ${poIdx + 1} (${poNum})` : `PO ${poIdx + 1}`;
+  };
+
   const summary = (tables: Table[]) => {
-    const blocks = tables.flatMap((table) =>
-      rowsOf(table.name).map((row, i) => {
+    const poList = rowsOf('PurchaseOrder');
+    const blocks = tables.flatMap((table) => {
+      if (CHILD_TABLES.has(table.name)) {
+        const targetPOs = table.name === 'ProformaInvoice'
+          ? poList.map((_, idx) => idx).filter((idx) => poList[idx]?.HasProformaInvoice === '1')
+          : poList.map((_, idx) => idx);
+        return targetPOs.flatMap((poIdx) =>
+          childRowsForPO(table.name, poIdx).map((row, localIdx) => {
+            const rk = `${poIdx}-${localIdx}`;
+            const filled = table.fields.filter(
+              (f) => (f.type === 'f' && pendingFiles[attachmentKey(table.name, rk, f.key)]) || (row[f.key] && !(f.type === 'c' && row[f.key] === '0'))
+            );
+            if (!filled.length) return null;
+            return (
+              <section key={`${table.name}-${rk}`}>
+                <h4>
+                  {table.title} — {poLabel(poIdx)}{localIdx > 0 ? ` (#${localIdx + 1})` : ''}
+                </h4>
+                <dl className="sw-grid">
+                  {filled.map((f) => (
+                    <div key={f.key}>
+                      <dt>{f.label}</dt>
+                      <dd>{display(f, row[f.key] ?? '', f.type === 'f' ? pendingFiles[attachmentKey(table.name, rk, f.key)] : undefined)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            );
+          })
+        );
+      }
+      return rowsOf(table.name).map((row, i) => {
         const filled = table.fields.filter((f) => (f.type === 'f' && pendingFiles[attachmentKey(table.name, i, f.key)]) || (row[f.key] && !(f.type === 'c' && row[f.key] === '0')));
         if (!filled.length) return null;
         return (
@@ -347,8 +551,8 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
             </dl>
           </section>
         );
-      })
-    ).filter(Boolean);
+      });
+    }).filter(Boolean);
     return blocks.length ? blocks : <p className="sw-muted">Nothing entered yet.</p>;
   };
 
@@ -390,7 +594,59 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                 </button>
                 {open && (
                   <div className="sw-body">
-                    {readOnly ? summary([table]) : !table ? summary(TABLES) : (
+                    {readOnly ? summary([table]) : !table ? summary(TABLES) : CHILD_TABLES.has(table.name) ? (
+                      <section>
+                        {(() => {
+                          const poList = rowsOf('PurchaseOrder');
+                          const targetPOs = table.name === 'ProformaInvoice'
+                            ? poList.map((po, idx) => ({ po, idx })).filter(({ po }) => po.HasProformaInvoice === '1')
+                            : poList.map((po, idx) => ({ po, idx }));
+                          if (!targetPOs.length) {
+                            return (
+                              <p className="sw-muted">
+                                Proforma invoice is not enabled for any PO. Tick &ldquo;Proforma invoice required&rdquo; in Purchase order if needed.
+                              </p>
+                            );
+                          }
+                          return targetPOs.map(({ idx: poIdx }) => (
+                            <div key={poIdx} className="sw-po-group">
+                              <div className="sw-po-badge">{poLabel(poIdx)}</div>
+                              {childRowsForPO(table.name, poIdx).map((row, localIdx) => {
+                                const rk = `${poIdx}-${localIdx}`;
+                                return (
+                                  <div key={rk} className="sw-row">
+                                    <div className="sw-grid">
+                                      {table.fields.map((f) => (
+                                        <div key={f.key}>
+                                          <label htmlFor={`${table.name}-${f.key}-${rk}`}>{f.label}</label>
+                                          {control(
+                                            table,
+                                            f,
+                                            rk,
+                                            row,
+                                            (fieldKey, val) => setChildValue(table.name, poIdx, localIdx, fieldKey, val),
+                                            poIdx,
+                                            localIdx,
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                    {localIdx > 0 && (
+                                      <button type="button" className="sw-link" onClick={() => removeChildRowForPO(table.name, poIdx, localIdx)}>
+                                        <Trash2 size={15} /> Remove
+                                      </button>
+                                    )}
+                                  </div>
+                                );
+                              })}
+                              <button type="button" className="sw-link" onClick={() => addChildRowForPO(table.name, poIdx)}>
+                                <Plus size={15} /> Add another {table.title} for {poLabel(poIdx)}
+                              </button>
+                            </div>
+                          ));
+                        })()}
+                      </section>
+                    ) : (
                       <section>
                       {rowsOf(table.name).map((row, i) => (
                         <div key={i} className="sw-row">
@@ -398,7 +654,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                             {table.fields.map((f) => (
                               <div key={f.key}>
                                 <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
-                                {control(table, f, i, row)}
+                                {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
                               </div>
                             ))}
                           </div>
@@ -464,6 +720,8 @@ const CSS = `
 .sw h4{margin:6px 0 12px;font-size:var(--font-size-body,14px);color:var(--ac)}
 .sw section{margin-bottom:20px}
 .sw-row+.sw-row{border-top:1px dashed var(--ln);margin-top:14px;padding-top:14px}
+.sw-po-group{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;margin-bottom:14px;background:var(--bg-secondary,#f8fafc)}
+.sw-po-badge{display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:999px;background:rgba(59,130,246,.12);color:var(--ac);font-size:var(--font-size-body-compact,12px);font-weight:600}
 .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px 26px;margin:0}
 .sw label{display:block;margin-bottom:6px;font-size:var(--font-size-body,14px);font-weight:500}.sw em{color:#e5484d;font-style:normal}
 .sw-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-card,#fff);color:inherit;font:inherit;font-size:var(--font-size-body,14px)}

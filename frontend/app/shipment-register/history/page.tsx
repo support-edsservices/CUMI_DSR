@@ -22,6 +22,7 @@ const COLUMNS: [string, string][] = [
   ['Invoice no', 'InvoiceNos'],
   ['Mode', 'ShipmentMode'],
   ['BL / MAWB no', 'BLNos'],
+  ['Payment status', 'PaymentStatuses'],
   ['Status', 'Status'],
 ];
 

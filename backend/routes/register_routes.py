@@ -68,12 +68,13 @@ def list_register(_user: dict = Depends(get_current_user)):
                    {_joined('VendorName', po_tbl)} AS VendorName,
                    {_joined('CountryOfOrigin', po_tbl)} AS Country,
                    {_joined('PaymentTerms', po_tbl)} AS PaymentTerms,
+                   {_joined('PaymentStatus', po_tbl)} AS PaymentStatuses,
                    {_joined('CommercialInvoiceNo', ci_tbl)} AS InvoiceNos,
                    {_joined('CommercialInvoiceDate', ci_tbl)} AS InvoiceDates,
                    {_joined('ShipmentMode', transport_tbl)} AS ShipmentMode,
                    {_joined('PortOfDispatch', transport_tbl)} AS PortOfDispatch,
-                   {_joined('BL_MAWBNo', transport_tbl)} AS BLNos,
-                   {_joined('BL_MAWBDate', transport_tbl)} AS BLDates,
+                   (SELECT GROUP_CONCAT(COALESCE(NULLIF(t.BLNo, ''), t.BL_MAWBNo) ORDER BY t.Id SEPARATOR ', ') FROM `{transport_tbl}` t WHERE t.ShipmentNo = s.ShipmentNo) AS BLNos,
+                   (SELECT GROUP_CONCAT(COALESCE(t.BLDate, t.BL_MAWBDate) ORDER BY t.Id SEPARATOR ', ') FROM `{transport_tbl}` t WHERE t.ShipmentNo = s.ShipmentNo) AS BLDates,
                    {_joined('BOENumber', boe_tbl)} AS BOENos,
                    {_joined('BOEDate', boe_tbl)} AS BOEDates,
                    {_joined('CHAAgentName', cha_tbl)} AS CHAName,
@@ -226,7 +227,15 @@ def _save(data: Payload, existing: str | None, actor: str | None = None):
             raise HTTPException(404, "Shipment not found")
         if not existing and found is not None:
             raise HTTPException(409, f"Shipment {no} already exists")
-        for section, cfg in REGISTER_TABLES.items():
+        po_numbers: dict[int, str] = {}
+        # Process Shipment and PurchaseOrder first so PO_No is available for all child tables
+        ordered_sections = [
+            "Shipment",
+            "PurchaseOrder",
+            *[s for s in REGISTER_TABLES if s not in ("Shipment", "PurchaseOrder")],
+        ]
+        for section in ordered_sections:
+            cfg = REGISTER_TABLES[section]
             table = cfg["table"]
             cols = cfg["columns"]
             if existing and section == "Shipment":
@@ -239,11 +248,29 @@ def _save(data: Payload, existing: str | None, actor: str | None = None):
             if existing:
                 cur.execute(f"DELETE FROM `{table}` WHERE ShipmentNo = %s", (no,))
             rows = [head] if section == "Shipment" else data.get(section, [])
-            for row in rows:
+            for idx, row in enumerate(rows):
                 values = {c: row[c] for c in cols if row.get(c) not in (None, "")}
-                # skip blank rows, including an unticked "payment completed"
-                if section != "Shipment" and all(k == "IsPaymentCompleted" and str(v) == "0" for k, v in values.items()):
-                    continue
+                if section == "PurchaseOrder":
+                    po_num = str(row.get("PONumber") or "").strip()
+                    if po_num:
+                        po_numbers[idx] = po_num
+                elif section != "Shipment" and "PO_No" not in values:
+                    po_idx = row.get("POIndex")
+                    if po_idx is not None and str(po_idx).strip() != "":
+                        try:
+                            resolved_po_no = po_numbers.get(int(po_idx))
+                            if resolved_po_no:
+                                values["PO_No"] = resolved_po_no
+                        except (TypeError, ValueError):
+                            pass
+                # skip blank rows, ignoring default flags and linkage keys
+                if section != "Shipment":
+                    meaningful = {
+                        k: v for k, v in values.items()
+                        if k != "PO_No" and not (k == "IsPaymentCompleted" and str(v) == "0")
+                    }
+                    if not meaningful:
+                        continue
                 values["ShipmentNo"] = no
                 names = ", ".join(f"`{c}`" for c in values)
                 marks = ", ".join(["%s"] * len(values))

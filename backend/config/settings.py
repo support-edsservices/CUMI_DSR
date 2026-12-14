@@ -93,19 +93,19 @@ REGISTER_TABLES: dict[str, dict[str, object]] = {
     section: {"table": DB_TABLES[db_key], "columns": [*cols.split(), "AttachmentLink"]}
     for section, (db_key, cols) in {
         "Shipment": ("register_shipment", "Category Div Supplier Material Status"),
-        "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA"),
-        "ProformaInvoice": ("register_proforma_invoice", "ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted"),
-        "CommercialInvoice": ("register_commercial_invoice", "CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays"),
-        "BillOfEntry": ("register_bill_of_entry", "BOENumber BOEDate DutyType DutyTypeDate CommunicateToAccounts CommunicatedDate DutyChallanNo DutyValue PaidDate Port BOECurrency BOEValue"),
-        "Transport": ("register_transport", "BL_MAWBNo BL_MAWBDate HBL_HAWBNo HBL_HAWBDate ShipmentMode FreightForwarderName VesselFlightName Liner PortOfDispatch PortOfDelivery"),
-        "PaymentBank": ("register_payment_bank", "PaymentWorkflowNo PaymentWorkflowDate"),
-        "BankDetails": ("register_bank_details", "BankAccNo IBANNo Swift BOAIdNo BOADate BOAValue BOACurrency RemittanceNo RemittanceDate RemittanceValue"),
-        "GRNDocuments": ("register_grn_documents", "GRNNumber GRNDate CargoClearanceNo CargoClearanceDate GRNValueInPOCurr SupplierOrigInvoiceReceipt SupplierCOAReceipt FTAApplicable FTAReceipt SupplierInvoiceReceivedDate CourierName CourierDocNumber CourierDocDate"),
-        "LetterOfCredit": ("register_letter_of_credit", "LCRequestDate LCDraftDate LCReleaseDate LCOpeningCharges AmendmentCharges"),
-        "Freight": ("register_freight", "ImportFreightCharges"),
-        "EPCG": ("register_epcg", "EPCGNo EPCGDate EPCGValue UsageValue UsageDate"),
-        "ScripDetails": ("register_scrip_details", "ScripNo ScripValue ScripPort UsageDate UsageValue"),
-        "CHAAgent": ("register_cha_agent", "CHAAgentName CHAAgentVendorCode ClearingCharges DeliveryOrderCharges CFS_AAICharges ImportDutyCharges LocalTransportCharges Storage Demurrage Detention"),
+        "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA PaymentStatus"),
+        "ProformaInvoice": ("register_proforma_invoice", "PO_No ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted"),
+        "CommercialInvoice": ("register_commercial_invoice", "PO_No CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays"),
+        "BillOfEntry": ("register_bill_of_entry", "PO_No BOENumber BOEDate DutyType DutyTypeDate CommunicateToAccounts CommunicatedDate DutyChallanNo DutyValue PaidDate Port BOECurrency BOEValue"),
+        "Transport": ("register_transport", "PO_No BLNo BLDate BL_MAWBNo BL_MAWBDate HBL_HAWBNo HBL_HAWBDate ShipmentMode FreightForwarderName VesselFlightName Liner PortOfDispatch PortOfDelivery"),
+        "PaymentBank": ("register_payment_bank", "PO_No PaymentWorkflowNo PaymentWorkflowDate"),
+        "BankDetails": ("register_bank_details", "PO_No BankAccNo IBANNo Swift BOAIdNo BOADate BOAValue BOACurrency RemittanceNo RemittanceDate RemittanceValue"),
+        "GRNDocuments": ("register_grn_documents", "PO_No GRNNumber GRNDate CargoClearanceNo CargoClearanceDate GRNValueInPOCurr SupplierOrigInvoiceReceipt SupplierCOAReceipt FTAApplicable FTAReceipt SupplierInvoiceReceivedDate CourierName CourierDocNumber CourierDocDate"),
+        "LetterOfCredit": ("register_letter_of_credit", "PO_No LCRequestDate LCDraftDate LCReleaseDate LCOpeningCharges AmendmentCharges"),
+        "Freight": ("register_freight", "PO_No ImportFreightCharges"),
+        "EPCG": ("register_epcg", "PO_No EPCGNo EPCGDate EPCGValue UsageValue UsageDate"),
+        "ScripDetails": ("register_scrip_details", "PO_No ScripNo ScripValue ScripPort UsageDate UsageValue"),
+        "CHAAgent": ("register_cha_agent", "PO_No CHAAgentName CHAAgentVendorCode ClearingCharges DeliveryOrderCharges CFS_AAICharges ImportDutyCharges LocalTransportCharges Storage Demurrage Detention"),
     }.items()
 }
 for _cfg in REGISTER_TABLES.values():
