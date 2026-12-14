@@ -174,7 +174,7 @@ export default function Sidebar() {
             justifyContent: 'center',
           }}>
             <img
-              src="/assets/projectLogo.png"
+              src="/assets/projectLogoImport.png"
               alt="Project Logo"
               style={{
                 width: 'auto',
