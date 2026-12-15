@@ -32,6 +32,43 @@ function statusOf(i: Item): PaymentStatus {
   return ['ADVANCE', '2 WAY', 'PARTIAL', 'SR DATE'].includes(raw) ? raw : 'NOT PAID';
 }
 
+const calcLead = (eta?: string | null, poDate?: string | null) =>
+  eta && poDate ? Math.round((Date.parse(eta) - Date.parse(poDate)) / 864e5) : '-';
+
+function itemToShipment(i: Item): Shipment {
+  return {
+    id: String(i.shipmentNo ?? ''),
+    supplier: String(i.supplier ?? ''),
+    country: String(i.country ?? ''),
+    material: String(i.material ?? ''),
+    materialId: String(i.materialId ?? ''),
+    cha: String(i.cha ?? ''),
+    poNo: String(i.poNumber ?? ''),
+    poDate: String(i.poDate ?? ''),
+    invoiceNo: String(i.invoiceNo ?? ''),
+    invoiceDate: String(i.invoiceDate ?? ''),
+    proformaInvoiceNo: String(i.proformaInvoiceNo ?? ''),
+    proformaInvoiceDate: String(i.proformaInvoiceDate ?? ''),
+    blNo: String(i.blNo ?? ''),
+    blDate: String(i.blDate ?? ''),
+    modeOfShipment: String(i.modeOfShipment ?? ''),
+    portOfLoading: String(i.portOfLoading ?? ''),
+    portOfLanding: String(i.portOfLanding ?? ''),
+    etd: String(i.etd ?? ''),
+    eta: String(i.eta ?? ''),
+    boeNo: String(i.boeNo ?? ''),
+    boeDate: String(i.boeDate ?? ''),
+    bankReferenceNo: String(i.bankReferenceNo ?? ''),
+    leadTime: calcLead(i.eta, i.poDate),
+    paymentStatus: statusOf(i),
+    materialStatus: (i.status || 'Pending Shipment') as MaterialStatus,
+    paymentTerms: String(i.term ?? ''),
+    dueDate: String(i.dueDate ?? ''),
+    overdue: i.payment === 'OVERDUE',
+    valueINR: unpaid(i) ? (i.valueINR ?? 0) : 0,
+  };
+}
+
 // The API sends one item per PO; the dashboard counts one row per shipment.
 function toShipments(items: Item[]): Shipment[] {
   const groups = new Map<string, Item[]>();
@@ -42,7 +79,6 @@ function toShipments(items: Item[]): Shipment[] {
     const main = [...list].sort((a, b) => rank(a).localeCompare(rank(b)))[0];
     const join = (k: string) => Array.from(new Set(list.map((i) => i[k]).filter(Boolean))).join(', ');
     const text = (k: string) => String(main[k] ?? '');
-    const lead = main.eta && main.poDate ? Math.round((Date.parse(main.eta) - Date.parse(main.poDate)) / 864e5) : '-';
     return {
       id, supplier: text('supplier'), country: text('country'), material: text('material'),
       materialId: text('materialId'), cha: join('cha'), poNo: join('poNumber'), poDate: text('poDate'),
@@ -51,7 +87,7 @@ function toShipments(items: Item[]): Shipment[] {
       blNo: join('blNo'), blDate: text('blDate'), modeOfShipment: text('modeOfShipment'),
       portOfLoading: text('portOfLoading'), portOfLanding: text('portOfLanding'),
       etd: text('etd'), eta: text('eta'), boeNo: join('boeNo'), boeDate: text('boeDate'),
-      bankReferenceNo: join('bankReferenceNo'), leadTime: lead,
+      bankReferenceNo: join('bankReferenceNo'), leadTime: calcLead(main.eta, main.poDate),
       paymentStatus: statusOf(main), materialStatus: (main.status || 'Pending Shipment') as MaterialStatus,
       paymentTerms: join('term'), dueDate: text('dueDate'), overdue: list.some((i) => i.payment === 'OVERDUE'),
       valueINR: list.filter(unpaid).reduce((n, i) => n + (i.valueINR ?? 0), 0),
@@ -62,6 +98,7 @@ function toShipments(items: Item[]): Shipment[] {
 export function useShipments() {
   const { fetchWithAuth } = useAuth();
   const [shipments, setShipments] = useState<Shipment[]>([]);
+  const [poPayments, setPoPayments] = useState<Shipment[]>([]);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -70,7 +107,9 @@ export function useShipments() {
       const res = await fetchWithAuth(API);
       if (!res.ok) throw new Error(`server returned ${res.status}`);
       const data = await res.json();
-      setShipments(toShipments(data.items));
+      const items: Item[] = data.items ?? [];
+      setShipments(toShipments(items));
+      setPoPayments(items.map(itemToShipment));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'request failed');
     } finally {
@@ -80,7 +119,7 @@ export function useShipments() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
-  return { shipments, ready, error };
+  return { shipments, poPayments, ready, error };
 }
 
 /* helpers the dashboard calls */

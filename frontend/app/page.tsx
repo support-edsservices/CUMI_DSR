@@ -5,7 +5,7 @@
    Reads from the shared store (useShipments), so entries added, edited or
    deleted on the entry / history page show up here straight away.
 ───────────────────────────────────────────────────────────────────────────── */
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip,
@@ -460,11 +460,13 @@ function ShipmentListModal({
   shipments,
   onClose,
   color = ACCENT.blue,
+  unitLabel = 'Shipment',
 }: {
   title: string;
   shipments: Shipment[];
   onClose: () => void;
   color?: string;
+  unitLabel?: string;
 }) {
   const [colFilters, setColFilters] = useState({
     shipmentId: '',
@@ -562,7 +564,7 @@ function ShipmentListModal({
               fontSize: 'var(--font-size-compact)', fontWeight: 800, padding: '3px 12px', borderRadius: 12,
               background: `${color}20`, color: color,
             }}>
-              {filteredModalShipments.length} / {shipments.length} {shipments.length === 1 ? 'Shipment' : 'Shipments'}
+              {filteredModalShipments.length} / {shipments.length} {shipments.length === 1 ? unitLabel : `${unitLabel}s`}
             </span>
             {hasActiveFilter && (
               <button
@@ -678,7 +680,7 @@ function ShipmentListModal({
                 </tr>
               ) : (
                 filteredModalShipments.map((s, idx) => (
-                  <tr key={s.id} style={{ borderBottom: '1px solid var(--border)', background: idx % 2 === 1 ? 'var(--bg-secondary)' : 'transparent' }}>
+                  <tr key={`${s.id}-${s.poNo}-${idx}`} style={{ borderBottom: '1px solid var(--border)', background: idx % 2 === 1 ? 'var(--bg-secondary)' : 'transparent' }}>
                     <td style={{ padding: '0.625rem 0.75rem', fontWeight: 700, color: 'var(--accent-blue)' }}>{s.id}</td>
                     <td style={{ padding: '0.625rem 0.75rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                       <div>{s.supplier}</div>
@@ -752,10 +754,12 @@ function ShipmentListModal({
 /* ── Interactive Calendar View ── */
 function PaymentCalendar({
   data,
+  paymentData,
   selectedDate,
   onSelectDate,
 }: {
   data: Shipment[];
+  paymentData: Shipment[];
   selectedDate: Date | null;
   onSelectDate: (d: Date | null) => void;
 }) {
@@ -769,7 +773,7 @@ function PaymentCalendar({
   const dayMap = useMemo(() => {
     const map = new Map<number, { dueShipments: Shipment[]; etaShipments: Shipment[] }>();
 
-    data.forEach(s => {
+    paymentData.forEach(s => {
       const due = getPaymentDueDate(s);
       if (isPaymentCalendarEligible(s) && due && due.getFullYear() === year && due.getMonth() === month) {
         const day = due.getDate();
@@ -777,7 +781,9 @@ function PaymentCalendar({
         existing.dueShipments.push(s);
         map.set(day, existing);
       }
+    });
 
+    data.forEach(s => {
       const etaDate = s.eta ? toLocalDate(s.eta) : null;
       if (etaDate && etaDate.getFullYear() === year && etaDate.getMonth() === month) {
         const day = etaDate.getDate();
@@ -788,7 +794,7 @@ function PaymentCalendar({
     });
 
     return map;
-  }, [data, year, month]);
+  }, [data, paymentData, year, month]);
 
   const prevMonth = () => setCalDate(new Date(year, month - 1, 1));
   const nextMonth = () => setCalDate(new Date(year, month + 1, 1));
@@ -931,21 +937,27 @@ function PaymentCalendar({
 function DatePaymentDetails({
   selectedDate,
   data,
+  paymentData,
   onClose,
 }: {
   selectedDate: Date;
   data: Shipment[];
+  paymentData: Shipment[];
   onClose: () => void;
 }) {
   const matchingShipments = useMemo(() => {
-    return data.filter(s => {
+    const dueMatches = paymentData.filter(s => {
       const due = getPaymentDueDate(s);
-      const dueMatches = isPaymentCalendarEligible(s) && due ? isSameDay(due, selectedDate) : false;
-      const eta = s.eta ? toLocalDate(s.eta) : null;
-      const etaMatches = eta ? isSameDay(eta, selectedDate) : false;
-      return dueMatches || etaMatches;
+      return isPaymentCalendarEligible(s) && due ? isSameDay(due, selectedDate) : false;
     });
-  }, [data, selectedDate]);
+    const dueIds = new Set(dueMatches.map(s => s.id));
+    const etaMatches = data.filter(s => {
+      if (dueIds.has(s.id)) return false;
+      const eta = s.eta ? toLocalDate(s.eta) : null;
+      return eta ? isSameDay(eta, selectedDate) : false;
+    });
+    return [...dueMatches, ...etaMatches];
+  }, [data, paymentData, selectedDate]);
 
   return (
     <ShipmentListModal
@@ -953,6 +965,7 @@ function DatePaymentDetails({
       shipments={matchingShipments}
       onClose={onClose}
       color={ACCENT.purple}
+      unitLabel="PO"
     />
   );
 }
@@ -1965,7 +1978,7 @@ function DuePaymentsTable({ data }: { data: Shipment[] }) {
               const statusColor = PAYMENT_STATUS_COLOR[s.paymentStatus];
 
               return (
-                <tr key={s.id} style={{ borderBottom: '1px solid var(--border)', background: i % 2 === 1 ? 'var(--bg-secondary)' : 'transparent' }}>
+                <tr key={`${s.id}-${s.poNo}-${i}`} style={{ borderBottom: '1px solid var(--border)', background: i % 2 === 1 ? 'var(--bg-secondary)' : 'transparent' }}>
                   <td style={{ ...cell, fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontSize: 'var(--font-size-body-small)' }}>{s.id}</td>
                   <td style={{ ...cell, fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', fontSize: 'var(--font-size-body-small)' }}>{s.supplier}</td>
                   <td style={{ ...cell, color: 'var(--text-secondary)', fontSize: 'var(--font-size-body-small)' }}>{s.country || '—'}</td>
@@ -2027,7 +2040,7 @@ function DuePaymentsTable({ data }: { data: Shipment[] }) {
    Main Dashboard Page
 ═══════════════════════════════════════════════════════════════════════════ */
 export default function ShipmentDashboardPage() {
-  const { shipments, ready, error } = useShipments();
+  const { shipments, poPayments, ready, error } = useShipments();
   const { setNotifications } = useNotifications();
   const [searchTerm, setSearchTerm] = useState('');
   const [showShipmentsWithoutPoDate, setShowShipmentsWithoutPoDate] = useState(false);
@@ -2035,12 +2048,12 @@ export default function ShipmentDashboardPage() {
   const financialYear = useMemo(() => getFinancialYearRange(), []);
   const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
 
-  const [activeModal, setActiveModal] = useState<{ title: string; color: string; data: Shipment[] } | null>(null);
+  const [activeModal, setActiveModal] = useState<{ title: string; color: string; data: Shipment[]; unitLabel?: string } | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
 
-  const filtered = useMemo(() => {
+  const filterList = useCallback((list: Shipment[]) => {
     const q = searchTerm.toLowerCase();
-    return shipments.filter(s => {
+    return list.filter(s => {
       const matchesPoDate = hasPoDate(s.poDate)
         ? poDateMatchesRange(s.poDate, dashboardPoDateRange.startDate, dashboardPoDateRange.endDate)
         : showShipmentsWithoutPoDate;
@@ -2057,7 +2070,10 @@ export default function ShipmentDashboardPage() {
           s.modeOfShipment.toLowerCase().includes(q) ||
           (s.otherModeDetail ?? '').toLowerCase().includes(q));
     });
-  }, [shipments, searchTerm, dashboardPoDateRange, showShipmentsWithoutPoDate]);
+  }, [searchTerm, dashboardPoDateRange, showShipmentsWithoutPoDate]);
+
+  const filtered = useMemo(() => filterList(shipments), [filterList, shipments]);
+  const filteredPoPayments = useMemo(() => filterList(poPayments), [filterList, poPayments]);
 
   const today = useMemo(() => {
     const now = new Date();
@@ -2067,8 +2083,8 @@ export default function ShipmentDashboardPage() {
   const kpis = useMemo(() => {
     const totalList = filtered;
     const inTransitList = filtered.filter(s => s.materialStatus === 'In Transit');
-    const pendingPaymentsList = filtered.filter(s => s.paymentStatus === 'NOT PAID');
-    const overduePaymentsList = filtered.filter(s => isPaymentOverdue(s));
+    const pendingPaymentsList = filteredPoPayments.filter(s => s.paymentStatus === 'NOT PAID');
+    const overduePaymentsList = filteredPoPayments.filter(s => isPaymentOverdue(s));
 
     const etdSurpassedNotTransitList = filtered.filter(s => {
       if (s.materialStatus !== 'Pending Shipment') return false;
@@ -2090,7 +2106,7 @@ export default function ShipmentDashboardPage() {
       etdSurpassedNotTransit: etdSurpassedNotTransitList,
       etaSurpassedNotArrived: etaSurpassedNotArrivedList,
     };
-  }, [filtered, today]);
+  }, [filtered, filteredPoPayments, today]);
 
   useEffect(() => {
     setNotifications(kpis.overduePayments as any, kpis.etaSurpassedNotArrived as any);
@@ -2260,14 +2276,14 @@ export default function ShipmentDashboardPage() {
           onClick={() => setActiveModal({ title: 'In Transit Shipments', color: ACCENT.orange, data: kpis.inTransit })}
         />
         <KpiCard
-          icon={AlertCircle} label="Pending Payments + Overdue" value={kpis.pendingPayments.length} total={kpis.total.length}
+          icon={AlertCircle} label="Pending Payments + Overdue" value={kpis.pendingPayments.length} total={filteredPoPayments.length}
           color={ACCENT.red} delay={0.15}
-          onClick={() => setActiveModal({ title: 'Pending Payments', color: ACCENT.red, data: kpis.pendingPayments })}
+          onClick={() => setActiveModal({ title: 'Pending Payments', color: ACCENT.red, data: kpis.pendingPayments, unitLabel: 'PO' })}
         />
         <KpiCard
-          icon={Clock} label="Overdue Payments" value={kpis.overduePayments.length} total={kpis.total.length}
+          icon={Clock} label="Overdue Payments" value={kpis.overduePayments.length} total={filteredPoPayments.length}
           color={ACCENT.red} delay={0.2} pulsing={kpis.overduePayments.length > 0}
-          onClick={() => setActiveModal({ title: 'Overdue Payments', color: ACCENT.red, data: kpis.overduePayments })}
+          onClick={() => setActiveModal({ title: 'Overdue Payments', color: ACCENT.red, data: kpis.overduePayments, unitLabel: 'PO' })}
         />
         <KpiCard
           icon={PackageX} label="ETD Passed – Not In Transit" value={kpis.etdSurpassedNotTransit.length} total={kpis.total.length}
@@ -2286,6 +2302,7 @@ export default function ShipmentDashboardPage() {
           title={activeModal.title}
           shipments={activeModal.data}
           color={activeModal.color}
+          unitLabel={activeModal.unitLabel}
           onClose={() => setActiveModal(null)}
         />
       )}
@@ -2294,10 +2311,11 @@ export default function ShipmentDashboardPage() {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.5rem', alignItems: 'stretch' }}>
         <PaymentCalendar
           data={filtered}
+          paymentData={filteredPoPayments}
           selectedDate={selectedCalendarDate}
           onSelectDate={(d) => setSelectedCalendarDate(d)}
         />
-        <PaymentDonut data={filtered} />
+        <PaymentDonut data={filteredPoPayments} />
         <MaterialStatusBreakdown
           data={filtered}
           onSelectStatus={(status, items) => {
@@ -2321,12 +2339,13 @@ export default function ShipmentDashboardPage() {
         <DatePaymentDetails
           selectedDate={selectedCalendarDate}
           data={filtered}
+          paymentData={filteredPoPayments}
           onClose={() => setSelectedCalendarDate(null)}
         />
       )}
 
       <MonthlyPoAndPaymentAnalytics
-        data={filtered}
+        data={filteredPoPayments}
         selectedYear={selectedYear}
         onYearChange={setSelectedYear}
       />
@@ -2339,7 +2358,7 @@ export default function ShipmentDashboardPage() {
         <ShipmentsByCountry data={filtered} />
       </div>
 
-      <DuePaymentsTable data={filtered} />
+      <DuePaymentsTable data={filteredPoPayments} />
     </div>
   );
 }

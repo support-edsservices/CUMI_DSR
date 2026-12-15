@@ -161,9 +161,9 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
                         }}>
                           Payment Overdues ({overduePayments.length})
                         </div>
-                        {overduePayments.slice(0, 5).map((shipment) => (
+                        {overduePayments.slice(0, 5).map((shipment, idx) => (
                           <div
-                            key={shipment.id}
+                            key={`${shipment.id}-${shipment.poNo}-${idx}`}
                             onClick={() => {
                               onShipmentClick?.(shipment);
                               setShowNotifications(false);
