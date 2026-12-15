@@ -220,3 +220,10 @@ SELECT DISTINCT TRIM(FreightForwarderName) FROM Transport WHERE TRIM(COALESCE(Fr
 INSERT IGNORE INTO VesselMaster (Name)
 SELECT DISTINCT TRIM(VesselFlightName) FROM Transport WHERE TRIM(COALESCE(VesselFlightName,'')) <> '';
 
+-- database/payment_term_rule.sql
+USE importregistrycumi;  -- use the database named in MASTER_DB, if different
+
+ALTER TABLE PaymentTermMaster
+    ADD COLUMN Percentage DECIMAL(5,2) NULL AFTER Name,
+    ADD COLUMN Days INT NULL AFTER Percentage,
+    ADD COLUMN Basis VARCHAR(10) NULL AFTER Days;

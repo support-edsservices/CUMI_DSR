@@ -751,183 +751,104 @@ function ShipmentListModal({
   );
 }
 
-/* ── Interactive Calendar View ── */
-function PaymentCalendar({
-  data,
-  paymentData,
-  selectedDate,
-  onSelectDate,
-}: {
-  data: Shipment[];
-  paymentData: Shipment[];
-  selectedDate: Date | null;
-  onSelectDate: (d: Date | null) => void;
+/* ── Calendar View: mode="payment" shows due payments, mode="eta" shows arrivals ── */
+function PaymentCalendar({ mode, data, selectedDate, onSelectDate }: {
+  mode: 'payment' | 'eta'; data: Shipment[]; selectedDate: Date | null; onSelectDate: (d: Date) => void;
 }) {
   const [calDate, setCalDate] = useState(() => new Date());
   const year = calDate.getFullYear();
   const month = calDate.getMonth();
-  const daysInMonth = getDaysInMonth(year, month);
-  const firstDay = getFirstDayOfMonth(year, month);
   const today = new Date();
 
   const dayMap = useMemo(() => {
-    const map = new Map<number, { dueShipments: Shipment[]; etaShipments: Shipment[] }>();
-
-    paymentData.forEach(s => {
-      const due = getPaymentDueDate(s);
-      if (isPaymentCalendarEligible(s) && due && due.getFullYear() === year && due.getMonth() === month) {
-        const day = due.getDate();
-        const existing = map.get(day) || { dueShipments: [], etaShipments: [] };
-        existing.dueShipments.push(s);
-        map.set(day, existing);
-      }
-    });
-
+    const map = new Map<number, Shipment[]>();
     data.forEach(s => {
-      const etaDate = s.eta ? toLocalDate(s.eta) : null;
-      if (etaDate && etaDate.getFullYear() === year && etaDate.getMonth() === month) {
-        const day = etaDate.getDate();
-        const existing = map.get(day) || { dueShipments: [], etaShipments: [] };
-        existing.etaShipments.push(s);
-        map.set(day, existing);
+      const date = mode === 'payment'
+        ? (isPaymentCalendarEligible(s) ? getPaymentDueDate(s) : null)
+        : toLocalDate(s.eta);
+      if (date && date.getFullYear() === year && date.getMonth() === month) {
+        map.set(date.getDate(), [...(map.get(date.getDate()) ?? []), s]);
       }
     });
-
     return map;
-  }, [data, paymentData, year, month]);
+  }, [mode, data, year, month]);
 
-  const prevMonth = () => setCalDate(new Date(year, month - 1, 1));
-  const nextMonth = () => setCalDate(new Date(year, month + 1, 1));
-
-  const weekDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-  const cells: (number | null)[] = [];
-  for (let i = 0; i < firstDay; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  const cells: (number | null)[] = [
+    ...Array(getFirstDayOfMonth(year, month)).fill(null),
+    ...Array.from({ length: getDaysInMonth(year, month) }, (_, i) => i + 1),
+  ];
+  const legend: [string, string][] = mode === 'payment'
+    ? PAYMENT_STATUSES.filter(st => st !== 'NO PAYMENT').map(st => [st, PAYMENT_STATUS_COLOR[st]])
+    : [['ETA Arrived', ACCENT.green], ['ETA Pending', ACCENT.red]];
+  const navStyle: React.CSSProperties = {
+    background: 'var(--bg-secondary)', border: '1px solid var(--border)', borderRadius: 6,
+    cursor: 'pointer', padding: '0.25rem', display: 'flex', color: 'var(--text-secondary)',
+  };
 
   return (
     <div className="card fade-up delay-2" style={{ padding: '1.125rem', minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box' }}>
       <div>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem' }}>
-          <div className="section-title" style={{ margin: 0 }}>Calendar View (Payments & ETA)</div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: 8 }}>
+          <div className="section-title" style={{ margin: 0 }}>{mode === 'payment' ? 'Payment Calendar' : 'ETA Calendar'}</div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <button onClick={prevMonth} aria-label="Previous month" style={{
-              background: 'var(--bg-secondary)', border: '1px solid var(--border)',
-              borderRadius: 6, cursor: 'pointer', padding: '0.25rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-secondary)',
-            }}>
+            <button onClick={() => setCalDate(new Date(year, month - 1, 1))} aria-label="Previous month" style={navStyle}>
               <ChevronLeft size={14} />
             </button>
-            <span style={{
-              fontSize: 'var(--font-size-body)', fontWeight: 700,
-              color: 'var(--text-primary)', minWidth: 100, textAlign: 'center',
-            }}>
+            <span style={{ fontSize: 'var(--font-size-body)', fontWeight: 700, color: 'var(--text-primary)', minWidth: 100, textAlign: 'center' }}>
               {calDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
             </span>
-            <button onClick={nextMonth} aria-label="Next month" style={{
-              background: 'var(--bg-secondary)', border: '1px solid var(--border)',
-              borderRadius: 6, cursor: 'pointer', padding: '0.25rem',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: 'var(--text-secondary)',
-            }}>
+            <button onClick={() => setCalDate(new Date(year, month + 1, 1))} aria-label="Next month" style={navStyle}>
               <ChevronRight size={14} />
             </button>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, marginBottom: 2 }}>
-          {weekDays.map(w => (
-            <div key={w} style={{
-              textAlign: 'center', fontSize: 'var(--font-size-compact)',
-              fontWeight: 700, color: 'var(--text-muted)', padding: '0.25rem 0',
-            }}>
-              {w}
-            </div>
-          ))}
-        </div>
-
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2 }}>
+          {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(w => (
+            <div key={w} style={{ textAlign: 'center', fontSize: 'var(--font-size-compact)', fontWeight: 700, color: 'var(--text-muted)', padding: '0.25rem 0' }}>{w}</div>
+          ))}
           {cells.map((day, idx) => {
             if (day === null) return <div key={`empty-${idx}`} />;
-
-            const cellData = dayMap.get(day);
+            const items = dayMap.get(day) ?? [];
             const cellDate = new Date(year, month, day);
             const isToday = isSameDay(today, cellDate);
             const isSelected = selectedDate ? isSameDay(selectedDate, cellDate) : false;
-
             return (
               <div
                 key={day}
                 onClick={() => onSelectDate(cellDate)}
                 style={{
-                  position: 'relative', minHeight: 40, borderRadius: 6, padding: '4px 2px',
+                  minHeight: 40, borderRadius: 6, padding: '4px 2px', cursor: 'pointer',
                   border: isSelected ? `2px solid ${ACCENT.purple}` : isToday ? `2px solid ${ACCENT.blue}` : '1px solid transparent',
-                  background: isSelected ? 'rgba(139, 92, 246, 0.15)' : cellData ? 'var(--bg-secondary)' : 'transparent',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-start',
-                  cursor: 'pointer', transition: 'all 0.15s ease',
+                  background: isSelected ? 'rgba(139, 92, 246, 0.15)' : items.length ? 'var(--bg-secondary)' : 'transparent',
+                  display: 'flex', flexDirection: 'column', alignItems: 'center',
                 }}
               >
-                <span style={{
-                  fontSize: 'var(--font-size-compact)', fontWeight: isSelected || isToday ? 800 : 500,
-                  color: isSelected ? ACCENT.purple : isToday ? ACCENT.blue : 'var(--text-secondary)',
-                }}>
-                  {day}
-                </span>
-
-                {cellData?.etaShipments && cellData.etaShipments.length > 0 && (
-                  <div style={{ position: 'absolute', top: 10, right: 4, display: 'flex', alignItems: 'center', gap: 2, zIndex: 1 }}>
-                    {cellData.etaShipments.map(s => (
-                      <span
-                        key={`eta-dot-${s.id}`}
-                        title={`ETA Shipment ${s.id}: ${s.materialStatus}`}
-                        style={{
-                          width: 8, height: 8, borderRadius: '50%',
-                          background: s.materialStatus === 'Arrived' ? ACCENT.green : ACCENT.red,
-                          display: 'inline-block', flexShrink: 0, boxShadow: '0 0 2px rgba(0,0,0,0.3)',
-                        }}
-                      />
-                    ))}
-                  </div>
-                )}
-
-                {cellData?.dueShipments && cellData.dueShipments.length > 0 && (
-                  <div style={{ display: 'flex', gap: 2, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
-                    {cellData.dueShipments.map(s => (
-                      <div
-                        key={`due-${s.id}`}
-                        title={`Payment Due: ${s.paymentStatus}`}
-                        style={{ width: 10, height: 4, borderRadius: 1, background: PAYMENT_STATUS_COLOR[s.paymentStatus] }}
-                      />
-                    ))}
-                  </div>
-                )}
+                <span style={{ fontSize: 'var(--font-size-compact)', fontWeight: isSelected || isToday ? 800 : 500, color: isSelected ? ACCENT.purple : isToday ? ACCENT.blue : 'var(--text-secondary)' }}>{day}</span>
+                <div style={{ display: 'flex', gap: 2, marginTop: 4, flexWrap: 'wrap', justifyContent: 'center' }}>
+                  {items.map((s, i) => (
+                    <span
+                      key={`${s.id}-${s.poNo}-${i}`}
+                      title={mode === 'payment' ? `${s.id}: ${s.paymentStatus}` : `${s.id}: ${s.materialStatus}`}
+                      style={mode === 'payment'
+                        ? { width: 10, height: 4, borderRadius: 1, background: PAYMENT_STATUS_COLOR[s.paymentStatus] }
+                        : { width: 7, height: 7, borderRadius: '50%', background: s.materialStatus === 'Arrived' ? ACCENT.green : ACCENT.red }}
+                    />
+                  ))}
+                </div>
               </div>
             );
           })}
         </div>
       </div>
 
-      <div style={{
-        display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.75rem',
-        fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)', flexWrap: 'wrap', gap: 8,
-      }}>
-        <div style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', alignItems: 'center' }}>
-          {([['PAID', ACCENT.green], ['NOT PAID', ACCENT.red]] as const).map(([label, color]) => (
-            <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-              <div style={{ width: 10, height: 4, borderRadius: 1, background: color }} />
-              {label}
-            </div>
-          ))}
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT.green, display: 'inline-block' }} />
-            ETA Arrived
+      <div style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', marginTop: '0.75rem', fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>
+        {legend.map(([label, color]) => (
+          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <span style={{ width: 10, height: mode === 'payment' ? 4 : 10, borderRadius: mode === 'payment' ? 1 : '50%', background: color }} />
+            {label}
           </div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 6, height: 6, borderRadius: '50%', background: ACCENT.red, display: 'inline-block' }} />
-            ETA Pending
-          </div>
-        </div>
+        ))}
       </div>
     </div>
   );
@@ -946,14 +867,13 @@ function DatePaymentDetails({
   onClose: () => void;
 }) {
   const matchingShipments = useMemo(() => {
+    // payment calendar passes paymentData, ETA calendar passes data
     const dueMatches = paymentData.filter(s => {
       const due = getPaymentDueDate(s);
       return isPaymentCalendarEligible(s) && due ? isSameDay(due, selectedDate) : false;
     });
-    const dueIds = new Set(dueMatches.map(s => s.id));
     const etaMatches = data.filter(s => {
-      if (dueIds.has(s.id)) return false;
-      const eta = s.eta ? toLocalDate(s.eta) : null;
+      const eta = toLocalDate(s.eta);
       return eta ? isSameDay(eta, selectedDate) : false;
     });
     return [...dueMatches, ...etaMatches];
@@ -965,7 +885,6 @@ function DatePaymentDetails({
       shipments={matchingShipments}
       onClose={onClose}
       color={ACCENT.purple}
-      unitLabel="PO"
     />
   );
 }
@@ -1442,71 +1361,6 @@ function ShipmentsByCountry({ data }: { data: Shipment[] }) {
       {isFullscreen && (
         <FullscreenChartModal title="Country-Wise Shipments" onClose={() => setIsFullscreen(false)}>
           {renderChart(500)}
-        </FullscreenChartModal>
-      )}
-    </>
-  );
-}
-
-/* ── Payment Status Donut ── */
-function PaymentDonut({ data }: { data: Shipment[] }) {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-
-  const counts = useMemo(() => {
-    const map = Object.fromEntries(PAYMENT_STATUSES.map((status) => [status, 0])) as Record<PaymentStatus, number>;
-    data.forEach(s => { map[s.paymentStatus] += 1; });
-    return map;
-  }, [data]);
-
-  const total = data.length;
-  const slices = PAYMENT_STATUSES.map((status) => ({
-    name: status, value: counts[status], color: PAYMENT_STATUS_COLOR[status],
-  }));
-
-  const renderDonut = (height: number, innerR: number, outerR: number) => (
-    <ResponsiveContainer width="100%" height={height}>
-      <PieChart style={{ outline: 'none' }}>
-        <Pie data={slices} cx="50%" cy="50%" innerRadius={innerR} outerRadius={outerR} paddingAngle={3} dataKey="value" stroke="none">
-          {slices.map((entry) => (
-            <Cell key={entry.name} fill={entry.color} stroke="none" />
-          ))}
-        </Pie>
-        <Tooltip content={<ChartTooltip />} />
-      </PieChart>
-    </ResponsiveContainer>
-  );
-
-  return (
-    <>
-      <div
-        className="card fade-up delay-3"
-        style={{
-          padding: '1.125rem', display: 'flex', flexDirection: 'column',
-          alignItems: 'center', justifyContent: 'space-between', minWidth: 0, width: '100%', height: '100%', boxSizing: 'border-box',
-          cursor: 'pointer',
-        }}
-        onDoubleClick={() => setIsFullscreen(true)}
-        title="Double-click chart to view full screen"
-      >
-        <div className="section-title" style={{ alignSelf: 'flex-start' }}>PRW Status</div>
-        {renderDonut(160, 45, 65)}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', width: '100%' }}>
-          {slices.map(s => (
-            <div key={s.name} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: 'var(--font-size-body-small)' }}>
-              <div style={{ width: 10, height: 10, borderRadius: 3, background: s.color, flexShrink: 0 }} />
-              <span style={{ flex: 1, color: 'var(--text-secondary)' }}>{s.name}</span>
-              <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{s.value}</span>
-              <span style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-compact)' }}>
-                ({total > 0 ? ((s.value / total) * 100).toFixed(0) : 0}%)
-              </span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {isFullscreen && (
-        <FullscreenChartModal title="PRW Status Distribution" onClose={() => setIsFullscreen(false)}>
-          {renderDonut(480, 100, 180)}
         </FullscreenChartModal>
       )}
     </>
@@ -2046,7 +1900,7 @@ export default function ShipmentDashboardPage() {
   const [showShipmentsWithoutPoDate, setShowShipmentsWithoutPoDate] = useState(false);
   const [dashboardPoDateRange, setDashboardPoDateRange] = useState(() => getDefaultPoDateRange('year'));
   const financialYear = useMemo(() => getFinancialYearRange(), []);
-  const [selectedCalendarDate, setSelectedCalendarDate] = useState<Date | null>(null);
+  const [selectedCalendarDate, setSelectedCalendarDate] = useState<{ date: Date; mode: 'payment' | 'eta' } | null>(null);
 
   const [activeModal, setActiveModal] = useState<{ title: string; color: string; data: Shipment[]; unitLabel?: string } | null>(null);
   const [selectedYear, setSelectedYear] = useState<number>(() => new Date().getFullYear());
@@ -2310,12 +2164,17 @@ export default function ShipmentDashboardPage() {
       {/* Analytics Rows */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '0.5rem', alignItems: 'stretch' }}>
         <PaymentCalendar
-          data={filtered}
-          paymentData={filteredPoPayments}
-          selectedDate={selectedCalendarDate}
-          onSelectDate={(d) => setSelectedCalendarDate(d)}
+          mode="payment"
+          data={filteredPoPayments}
+          selectedDate={selectedCalendarDate?.mode === 'payment' ? selectedCalendarDate.date : null}
+          onSelectDate={(date) => setSelectedCalendarDate({ date, mode: 'payment' })}
         />
-        <PaymentDonut data={filteredPoPayments} />
+        <PaymentCalendar
+          mode="eta"
+          data={filtered}
+          selectedDate={selectedCalendarDate?.mode === 'eta' ? selectedCalendarDate.date : null}
+          onSelectDate={(date) => setSelectedCalendarDate({ date, mode: 'eta' })}
+        />
         <MaterialStatusBreakdown
           data={filtered}
           onSelectStatus={(status, items) => {
@@ -2337,9 +2196,9 @@ export default function ShipmentDashboardPage() {
 
       {selectedCalendarDate && (
         <DatePaymentDetails
-          selectedDate={selectedCalendarDate}
-          data={filtered}
-          paymentData={filteredPoPayments}
+          selectedDate={selectedCalendarDate.date}
+          data={selectedCalendarDate.mode === 'eta' ? filtered : []}
+          paymentData={selectedCalendarDate.mode === 'payment' ? filteredPoPayments : []}
           onClose={() => setSelectedCalendarDate(null)}
         />
       )}
