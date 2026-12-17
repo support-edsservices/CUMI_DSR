@@ -33,7 +33,7 @@ export const FONT_SIZES = {
   svgLabel: '16px',
   svgMetric: '22px',
   navItem: '1.3rem',
-  navSection: '0.87rem',
+  navSection: '1.1rem',
   nestedLink: '1rem',
   badge: '0.8rem',
 } as const;

@@ -502,6 +502,21 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     return v;
   };
 
+  // one row of the form per line defined in schema.ts
+  const formLines = (table: Table, cell: (f: Field) => React.ReactNode, extra?: { after: string; node: React.ReactNode }) => (
+    <div className="sw-lines">
+      {Array.from(new Set(table.fields.map((f) => f.line))).map((line) => {
+        const fields = table.fields.filter((f) => f.line === line);
+        return (
+          <div key={line} className="sw-line">
+            {fields.map(cell)}
+            {extra && fields.some((f) => f.key === extra.after) && extra.node}
+          </div>
+        );
+      })}
+    </div>
+  );
+
   const poLabel = (poIdx: number) => {
     const po = rowsOf('PurchaseOrder')[poIdx];
     const poNum = po?.PONumber?.trim();
@@ -615,22 +630,20 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                                 const rk = `${poIdx}-${localIdx}`;
                                 return (
                                   <div key={rk} className="sw-row">
-                                    <div className="sw-grid">
-                                      {table.fields.map((f) => (
-                                        <div key={f.key}>
-                                          <label htmlFor={`${table.name}-${f.key}-${rk}`}>{f.label}</label>
-                                          {control(
-                                            table,
-                                            f,
-                                            rk,
-                                            row,
-                                            (fieldKey, val) => setChildValue(table.name, poIdx, localIdx, fieldKey, val),
-                                            poIdx,
-                                            localIdx,
-                                          )}
-                                        </div>
-                                      ))}
-                                    </div>
+                                    {formLines(table, (f) => (
+                                      <div key={f.key}>
+                                        <label htmlFor={`${table.name}-${f.key}-${rk}`}>{f.label}</label>
+                                        {control(
+                                          table,
+                                          f,
+                                          rk,
+                                          row,
+                                          (fieldKey, val) => setChildValue(table.name, poIdx, localIdx, fieldKey, val),
+                                          poIdx,
+                                          localIdx,
+                                        )}
+                                      </div>
+                                    ))}
                                     {localIdx > 0 && (
                                       <button type="button" className="sw-link" onClick={() => removeChildRowForPO(table.name, poIdx, localIdx)}>
                                         <Trash2 size={15} /> Remove
@@ -650,18 +663,29 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
                       <section>
                       {rowsOf(table.name).map((row, i) => (
                         <div key={i} className="sw-row">
-                          <div className="sw-grid">
-                            {table.fields.map((f) => (
+                          {formLines(
+                            table,
+                            (f) => (
                               <div key={f.key}>
                                 <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
                                 {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
                               </div>
-                            ))}
-                          </div>
-                          {table.name === 'PurchaseOrder' && (
-                            <p><b>PO value in ₹: {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
-                              ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-                              : 'enter PO value and rate'}</b></p>
+                            ),
+                            table.name === 'PurchaseOrder'
+                              ? {
+                                  after: 'ExchangeRate',
+                                  node: (
+                                    <div>
+                                      <label>PO value in ₹</label>
+                                      <output className="sw-input sw-total">
+                                        {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
+                                          ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+                                          : 'Enter PO value and rate'}
+                                      </output>
+                                    </div>
+                                  ),
+                                }
+                              : undefined,
                           )}
                           {i > 0 && (
                             <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
@@ -725,13 +749,19 @@ const CSS = `
 .sw h4{margin:6px 0 12px;font-size:var(--font-size-body,14px);color:var(--ac)}
 .sw section{margin-bottom:20px}
 .sw-row+.sw-row{border-top:1px dashed var(--ln);margin-top:14px;padding-top:14px}
-.sw-po-group{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;margin-bottom:14px;background:var(--bg-secondary,#f8fafc)}
+.sw-po-group{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;margin-bottom:14px;background:var(--bg-card,#fff)}
 .sw-po-badge{display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:999px;background:rgba(59,130,246,.12);color:var(--ac);font-size:var(--font-size-body-compact,12px);font-weight:600}
 .sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px 26px;margin:0}
 .sw label{display:block;margin-bottom:6px;font-size:var(--font-size-body,14px);font-weight:500}.sw em{color:#e5484d;font-style:normal}
+.sw-lines{display:flex;flex-direction:column;gap:16px}
+.sw-line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 26px;align-items:start}
+.sw .sw-total{display:flex;align-items:center;font-weight:700}
+.sw .sw-input,.sw .sw-input input{background-color:var(--bg-card,#fff)!important}
+@container (max-width:900px){.sw-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:500px){.sw-line{grid-template-columns:minmax(0,1fr)}}
 .sw-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-card,#fff);color:inherit;font:inherit;font-size:var(--font-size-body,14px)}
 .sw-attach{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sw .sw-upload-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;margin:0;border:1px dashed var(--ac);border-radius:7px;background:rgba(59,130,246,.06);color:var(--ac);font-size:var(--font-size-body-compact,13px);font-weight:600;cursor:pointer;white-space:nowrap}
+.sw .sw-upload-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;margin:0;border:1px dashed var(--ac);border-radius:7px;background:var(--bg-card,#fff);color:var(--ac);font-size:var(--font-size-body-compact,13px);font-weight:600;cursor:pointer;white-space:nowrap}
 .sw .sw-upload-btn:hover{background:rgba(59,130,246,.12)}
 .sw-file-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 10px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-secondary,#f5f7fc);font-size:var(--font-size-body-compact,12px)}
 .sw-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
