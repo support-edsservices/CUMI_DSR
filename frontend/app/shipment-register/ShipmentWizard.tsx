@@ -1,8 +1,9 @@
 // File: frontend/app/shipment-register/ShipmentWizard.tsx
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, ExternalLink, FileText, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, ExternalLink, FileText, Plus, Save, Trash2, Upload, X } from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
@@ -11,7 +12,6 @@ import Tracker from './Tracker';
 import { TABLES, type Field, type FormData, type Row, type Table } from './schema';
 
 const API = `${BASE_URL}/api/register`;
-const TITLES = [...TABLES.map((x) => x.title), 'Review and submit'];
 const CHILD_TABLES = new Set(TABLES.map((x) => x.name).filter((n) => n !== 'Shipment' && n !== 'PurchaseOrder'));
 
 const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
@@ -43,8 +43,8 @@ const CODE_FIELD_FOR_MASTER: Partial<Record<string, string>> = {
 export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipmentNo?: string; readOnly?: boolean }) {
   const { fetchWithAuth } = useAuth();
   const [data, setData] = useState<FormData>({});
-  const [openList, setOpenList] = useState<number[]>([0]);
-  const box = useRef<HTMLDivElement>(null);
+  const [openList, setOpenList] = useState<number[]>([0]); // view mode: expanded sections
+  const [active, setActive] = useState<number | null>(null); // entry mode: section shown in the dialog
   const [saved, setSaved] = useState(shipmentNo ?? '');
   const [loading, setLoading] = useState(!!shipmentNo);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -186,12 +186,14 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   }, [shipmentNo]);
 
   const rowsOf = (name: string): Row[] => (data[name]?.length ? data[name] : [{}]);
-  const setValue = (name: string, i: number, key: string, value: string) =>
+  const setValue = (name: string, i: number, key: string, value: string) => {
+    if (key === 'ShipmentNo') setMessage({ text: '', error: false }); // clears the "enter the shipment no" warning
     setData((d) => {
       const rows = d[name]?.length ? [...d[name]] : [{}];
       rows[i] = { ...rows[i], [key]: value };
       return { ...d, [name]: rows };
     });
+  };
 
   const childRowsForPO = (name: string, poIndex: number): Row[] => {
     const matched = (data[name] ?? []).filter((r) => Number(r.POIndex ?? 0) === poIndex);
@@ -255,14 +257,21 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     });
   };
 
-  const go = (i: number) => {
-    // the view keeps earlier sections open; the entry form opens one at a time
-    setOpenList((list) => (readOnly ? [...new Set([...list, i])] : [i]));
-    setTimeout(() => box.current?.querySelector(`[data-panel="${i}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
-  };
   const toggle = (i: number) => {
-    setOpenList((list) => (list.includes(i) ? list.filter((x) => x !== i) : readOnly ? [...list, i] : [i]));
+    setOpenList((list) => (list.includes(i) ? list.filter((x) => x !== i) : [...list, i]));
   };
+
+  const dialogOpen = active !== null;
+  useEffect(() => {
+    if (!dialogOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setActive(null);
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = '';
+    };
+  }, [dialogOpen]);
   const progress = (table: Table): 'done' | 'part' | 'none' => {
     const keys = table.fields.filter((f) => f.type !== 'c' && f.type !== 'f').map((f) => f.key);
     if (CHILD_TABLES.has(table.name)) {
@@ -283,7 +292,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const save = async () => {
     const no = (data.Shipment?.[0]?.ShipmentNo ?? '').trim();
     if (!no) {
-      go(0);
+      setActive(0);
       setMessage({ text: 'Enter the shipment no before saving.', error: true });
       return;
     }
@@ -574,10 +583,182 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   if (loading) return <p style={{ padding: 24 }}>Loading shipment…</p>;
   if (loadFailed) return <p role="alert" style={{ padding: 24 }}>Could not load this shipment. Check the connection and open it again.</p>;
 
-  const count = readOnly ? TABLES.length : TITLES.length;
+
+  // the input fields of one section, shown in the entry dialog
+  const fieldsFor = (table: Table) => (
+    <>
+      {CHILD_TABLES.has(table.name) ? (
+        <section>
+          {(() => {
+            const poList = rowsOf('PurchaseOrder');
+            const targetPOs = table.name === 'ProformaInvoice'
+              ? poList.map((po, idx) => ({ po, idx })).filter(({ po }) => po.HasProformaInvoice === '1')
+              : poList.map((po, idx) => ({ po, idx }));
+            if (!targetPOs.length) {
+              return (
+                <p className="sw-muted">
+                  Proforma invoice is not enabled for any PO. Tick &ldquo;Proforma invoice required&rdquo; in Purchase order if needed.
+                </p>
+              );
+            }
+            return targetPOs.map(({ idx: poIdx }) => (
+              <div key={poIdx} className="sw-po-group">
+                <div className="sw-po-badge">{poLabel(poIdx)}</div>
+                {childRowsForPO(table.name, poIdx).map((row, localIdx) => {
+                  const rk = `${poIdx}-${localIdx}`;
+                  return (
+                    <div key={rk} className="sw-row">
+                      {formLines(table, (f) => (
+                        <div key={f.key}>
+                          <label htmlFor={`${table.name}-${f.key}-${rk}`}>{f.label}</label>
+                          {control(
+                            table,
+                            f,
+                            rk,
+                            row,
+                            (fieldKey, val) => setChildValue(table.name, poIdx, localIdx, fieldKey, val),
+                            poIdx,
+                            localIdx,
+                          )}
+                        </div>
+                      ))}
+                      {localIdx > 0 && (
+                        <button type="button" className="sw-link" onClick={() => removeChildRowForPO(table.name, poIdx, localIdx)}>
+                          <Trash2 size={15} /> Remove
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+                <button type="button" className="sw-link" onClick={() => addChildRowForPO(table.name, poIdx)}>
+                  <Plus size={15} /> Add another {table.title} for {poLabel(poIdx)}
+                </button>
+              </div>
+            ));
+          })()}
+        </section>
+      ) : (
+        <section>
+        {rowsOf(table.name).map((row, i) => (
+          <div key={i} className="sw-row">
+            {formLines(
+              table,
+              (f) => (
+                <div key={f.key}>
+                  <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
+                  {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
+                </div>
+              ),
+              table.name === 'PurchaseOrder'
+                ? {
+                    after: 'ExchangeRate',
+                    node: (
+                      <div>
+                        <label>PO value in ₹</label>
+                        <output className="sw-input sw-total">
+                          {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
+                            ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+                            : 'Enter PO value and rate'}
+                        </output>
+                      </div>
+                    ),
+                  }
+                : undefined,
+            )}
+            {i > 0 && (
+              <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
+                <Trash2 size={15} /> Remove
+              </button>
+            )}
+          </div>
+        ))}
+        {table.name !== 'Shipment' && (
+          <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: [...rowsOf(table.name), {}] }))}>
+            <Plus size={15} /> Add another {table.title}
+          </button>
+        )}
+        </section>
+      )}
+    </>
+  );
+
+  const stateText = { done: 'Complete', part: 'Partially complete', none: 'Not started' };
+
+  const ball = (s: number, onClick: () => void) => (
+    <button type="button" className="sw-ball" onClick={onClick} aria-label={`${s + 1}. ${TABLES[s].title}`}>
+      {progress(TABLES[s]) === 'done' ? <Check size={18} /> : s + 1}
+    </button>
+  );
+
+  // view mode: expandable section
+  const step = (s: number) => {
+    const table = TABLES[s];
+    const open = openList.includes(s);
+    const state = progress(table);
+    return (
+      <div key={table.name} className={`sw-step ${state}`}>
+        {ball(s, () => toggle(s))}
+        <div className={`sw-panel${open ? ' open' : ''}`}>
+          <button type="button" className="sw-head" aria-expanded={open} onClick={() => toggle(s)}>
+            <b>{table.title}</b>
+            <small>{stateText[state]}</small>
+            {open ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
+          </button>
+          {open && <div className="sw-body">{summary([table])}</div>}
+        </div>
+      </div>
+    );
+  };
+
+  // entry mode: a box that opens the section in a dialog
+  const tile = (s: number) => {
+    const table = TABLES[s];
+    const state = progress(table);
+    return (
+      <div key={table.name} className={`sw-step ${state}`}>
+        {ball(s, () => setActive(s))}
+        <div className={`sw-panel${active === s ? ' open' : ''}`}>
+          <button type="button" className="sw-head" aria-haspopup="dialog" onClick={() => setActive(s)}>
+            <b>{table.title}</b>
+            <small>{stateText[state]}</small>
+            <ChevronRight size={20} />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const note = message.text && <p role={message.error ? 'alert' : 'status'} className={`sw-msg${message.error ? ' err' : ''}`}>{message.text}</p>;
+
+  const dialog = () => {
+    if (active === null) return null;
+    const table = TABLES[active];
+    return createPortal(
+      <div className="sw sw-back" onClick={(e) => e.target === e.currentTarget && setActive(null)}>
+        <style>{CSS}</style>
+        <div className="sw-dialog" role="dialog" aria-modal="true" aria-label={table.title}>
+          <header>
+            <h3>{active + 1}. {table.title}</h3>
+            <button type="button" aria-label="Close" onClick={() => setActive(null)}><X size={20} /></button>
+          </header>
+          {/* the key resets the scroll position when moving between sections */}
+          <div key={table.name} className="sw-body">{fieldsFor(table)}</div>
+          <footer>
+            {note}
+            <div className="sw-actions">
+              {active > 0 && <button type="button" className="sw-btn ghost" onClick={() => setActive(active - 1)}><ArrowLeft size={16} /> Back</button>}
+              {active < TABLES.length - 1 && <button type="button" className="sw-btn ghost" onClick={() => setActive(active + 1)}>Next <ArrowRight size={16} /></button>}
+              <button type="button" className="sw-btn" onClick={() => setActive(null)}><Check size={16} /> Done</button>
+            </div>
+          </footer>
+        </div>
+      </div>,
+      document.body
+    );
+  };
 
   return (
-    <div className="sw" ref={box}>
+    <div className="sw">
       <style>{CSS}</style>
       {readOnly && (
         <Tracker
@@ -586,140 +767,32 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           notes={[data.PurchaseOrder?.[0]?.CountryOfOrigin, data.Transport?.[0]?.ShipmentMode, data.Transport?.[0]?.PortOfDelivery, data.CHAAgent?.[0]?.CHAAgentName, data.GRNDocuments?.[0]?.GRNNumber]}
         />
       )}
-      <div>
-          {readOnly && (
-            <button type="button" className="sw-link" onClick={() => setOpenList(openList.length === count ? [] : TABLES.map((_, i) => i))}>
-              {openList.length === count ? 'Shrink all' : 'Expand all'}
-            </button>
-          )}
-          {TITLES.slice(0, count).map((title, s) => {
-            const table = TABLES[s];
-            const open = openList.includes(s);
-            const state = table ? progress(table) : 'none';
-            return (
-              <div key={title} data-panel={s} className={`sw-step ${state}`}>
-                <button type="button" className="sw-ball" onClick={() => toggle(s)} aria-label={`${s + 1}. ${title}`}>
-                  {state === 'done' ? <Check size={18} /> : s + 1}
-                </button>
-                <div className={`sw-panel${open ? ' open' : ''}`}>
-                <button type="button" className="sw-head" aria-expanded={open} onClick={() => toggle(s)}>
-                  <b>{title}</b>
-                  {table && <small>{{ done: 'Complete', part: 'Partially complete', none: 'Not started' }[state]}</small>}
-                  {open ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-                </button>
-                {open && (
-                  <div className="sw-body">
-                    {readOnly ? summary([table]) : !table ? summary(TABLES) : CHILD_TABLES.has(table.name) ? (
-                      <section>
-                        {(() => {
-                          const poList = rowsOf('PurchaseOrder');
-                          const targetPOs = table.name === 'ProformaInvoice'
-                            ? poList.map((po, idx) => ({ po, idx })).filter(({ po }) => po.HasProformaInvoice === '1')
-                            : poList.map((po, idx) => ({ po, idx }));
-                          if (!targetPOs.length) {
-                            return (
-                              <p className="sw-muted">
-                                Proforma invoice is not enabled for any PO. Tick &ldquo;Proforma invoice required&rdquo; in Purchase order if needed.
-                              </p>
-                            );
-                          }
-                          return targetPOs.map(({ idx: poIdx }) => (
-                            <div key={poIdx} className="sw-po-group">
-                              <div className="sw-po-badge">{poLabel(poIdx)}</div>
-                              {childRowsForPO(table.name, poIdx).map((row, localIdx) => {
-                                const rk = `${poIdx}-${localIdx}`;
-                                return (
-                                  <div key={rk} className="sw-row">
-                                    {formLines(table, (f) => (
-                                      <div key={f.key}>
-                                        <label htmlFor={`${table.name}-${f.key}-${rk}`}>{f.label}</label>
-                                        {control(
-                                          table,
-                                          f,
-                                          rk,
-                                          row,
-                                          (fieldKey, val) => setChildValue(table.name, poIdx, localIdx, fieldKey, val),
-                                          poIdx,
-                                          localIdx,
-                                        )}
-                                      </div>
-                                    ))}
-                                    {localIdx > 0 && (
-                                      <button type="button" className="sw-link" onClick={() => removeChildRowForPO(table.name, poIdx, localIdx)}>
-                                        <Trash2 size={15} /> Remove
-                                      </button>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                              <button type="button" className="sw-link" onClick={() => addChildRowForPO(table.name, poIdx)}>
-                                <Plus size={15} /> Add another {table.title} for {poLabel(poIdx)}
-                              </button>
-                            </div>
-                          ));
-                        })()}
-                      </section>
-                    ) : (
-                      <section>
-                      {rowsOf(table.name).map((row, i) => (
-                        <div key={i} className="sw-row">
-                          {formLines(
-                            table,
-                            (f) => (
-                              <div key={f.key}>
-                                <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
-                                {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
-                              </div>
-                            ),
-                            table.name === 'PurchaseOrder'
-                              ? {
-                                  after: 'ExchangeRate',
-                                  node: (
-                                    <div>
-                                      <label>PO value in ₹</label>
-                                      <output className="sw-input sw-total">
-                                        {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
-                                          ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-                                          : 'Enter PO value and rate'}
-                                      </output>
-                                    </div>
-                                  ),
-                                }
-                              : undefined,
-                          )}
-                          {i > 0 && (
-                            <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
-                              <Trash2 size={15} /> Remove
-                            </button>
-                          )}
-                        </div>
-                      ))}
-                      {table.name !== 'Shipment' && (
-                        <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: [...rowsOf(table.name), {}] }))}>
-                          <Plus size={15} /> Add another {table.title}
-                        </button>
-                      )}
-                      </section>
-                    )}
-                    {!readOnly && (
-                      <div className="sw-actions">
-                        {s > 0 && <button type="button" className="sw-btn ghost" onClick={() => go(s - 1)}><ArrowLeft size={16} /> Back</button>}
-                        {s < count - 1 && <button type="button" className="sw-btn" onClick={() => go(s + 1)}>Next <ArrowRight size={16} /></button>}
-                        {s === count - 1 && (
-                          <button type="button" className="sw-btn" disabled={busy} onClick={save}>
-                            <Save size={16} /> {busy ? 'Saving…' : 'Save & Submit'}
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-                </div>
+      {readOnly ? (
+        <div>
+          <button type="button" className="sw-link" onClick={() => setOpenList(openList.length === TABLES.length ? [] : TABLES.map((_, i) => i))}>
+            {openList.length === TABLES.length ? 'Shrink all' : 'Expand all'}
+          </button>
+          {TABLES.map((_, i) => step(i))}
+        </div>
+      ) : (
+        <>
+          {/* sections 1-7 on the left, 8-14 on the right */}
+          <div className="sw-cols">
+            {[0, 7].map((start) => (
+              <div key={start} className="sw-col">
+                {TABLES.slice(start, start + 7).map((_, i) => tile(start + i))}
               </div>
-            );
-          })}
-          {message.text && <p role={message.error ? 'alert' : 'status'} className={`sw-msg${message.error ? ' err' : ''}`}>{message.text}</p>}
-      </div>
+            ))}
+          </div>
+          <div className="sw-submit">
+            {active === null && note}
+            <button type="button" className="sw-btn" disabled={busy} onClick={save}>
+              <Save size={16} /> {busy ? 'Saving…' : 'Save & Submit'}
+            </button>
+          </div>
+          {dialog()}
+        </>
+      )}
     </div>
   );
 }
@@ -757,8 +830,12 @@ const CSS = `
 .sw-line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 26px;align-items:start}
 .sw .sw-total{display:flex;align-items:center;font-weight:700}
 .sw .sw-input,.sw .sw-input input{background-color:var(--bg-card,#fff)!important}
-@container (max-width:900px){.sw-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container (max-width:500px){.sw-line{grid-template-columns:minmax(0,1fr)}}
+.sw-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
+.sw-col{min-width:0}
+@container (max-width:860px){.sw-cols{grid-template-columns:minmax(0,1fr)}}
+.sw-body{container:swbody / inline-size}
+@container swbody (max-width:760px){.sw-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container swbody (max-width:340px){.sw-line{grid-template-columns:minmax(0,1fr)}}
 .sw-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-card,#fff);color:inherit;font:inherit;font-size:var(--font-size-body,14px)}
 .sw-attach{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .sw .sw-upload-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;margin:0;border:1px dashed var(--ac);border-radius:7px;background:var(--bg-card,#fff);color:var(--ac);font-size:var(--font-size-body-compact,13px);font-weight:600;cursor:pointer;white-space:nowrap}
@@ -770,7 +847,15 @@ const CSS = `
 .sw-input:focus{outline:2px solid var(--ac);border-color:transparent}
 .sw dt,.sw-muted{font-size:var(--font-size-body-compact,12px);color:var(--text-secondary,#667085)}.sw dd{margin:2px 0 0;font-size:var(--font-size-body,14px);overflow-wrap:anywhere}
 .sw .sw-link{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:0;color:var(--ac);font-size:var(--font-size-body-compact,13px)}
-.sw-actions{display:flex;gap:10px;flex-wrap:wrap}
+.sw-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.sw-submit{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding-top:6px}
+.sw-submit p,.sw-dialog footer p{margin:0}
+.sw.sw-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:16px;border-radius:0;background:rgba(10,18,40,.55)}
+.sw-dialog{display:flex;flex-direction:column;width:min(1040px,100%);max-height:100%;overflow:hidden;border-radius:14px;background:var(--bg-card,#fff);box-shadow:0 30px 80px rgba(4,12,32,.4)}
+.sw-dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--ln)}
+.sw-dialog h3{margin:0;font-size:18px}
+.sw-dialog .sw-body{flex:1;min-height:0;overflow-y:auto}
+.sw-dialog footer{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 22px;border-top:1px solid var(--ln)}
 .sw .sw-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:7px;background:var(--ac);border:1px solid var(--ac);color:#fff;font-weight:600}
 .sw .sw-btn.ghost{background:transparent;color:var(--ac)}
 .sw-msg{color:var(--accent-green,#087f5b)}.sw-msg.err{color:var(--accent-red,#d92d20)}
