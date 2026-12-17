@@ -22,6 +22,7 @@ import {
   Briefcase,
   Factory,
   Package,
+  TrendingUp
 } from 'lucide-react';
 
 export interface NavChild {
@@ -78,9 +79,9 @@ export const navSections: NavSection[] = [
     ],
   },
   {
-    title: 'Alerts & Notifications',
+    title: 'Cost Analytics',
     items: [
-      { label: 'Alerts', href: '/alerts', icon: BellRing },
+      { label: 'Cost Analysis', href: '/analysis', icon: TrendingUp },
     ],
   },
   {
@@ -89,6 +90,13 @@ export const navSections: NavSection[] = [
       { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
     ],
   },
+  {
+    title: 'Alerts & Notifications',
+    items: [
+      { label: 'Alerts', href: '/alerts', icon: BellRing },
+    ],
+  },
+  
   {
     title: 'Administration',
     adminOnly: true,

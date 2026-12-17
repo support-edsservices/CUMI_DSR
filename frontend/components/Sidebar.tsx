@@ -70,6 +70,7 @@ function NavItemRow({ item }: { item: NavItem }) {
 
   const isActive = !item.children && item.href === pathname;
   const Icon = item.icon;
+  const iconSize = collapsed ? 22 : 18;
 
   if (item.children?.length) {
     return (
@@ -77,7 +78,11 @@ function NavItemRow({ item }: { item: NavItem }) {
         <button
           type="button"
           className={`nav-item${childActive ? ' active' : ''}`}
-          style={{ fontSize: FONT_SIZES.navItem }}
+          style={{
+            fontSize: FONT_SIZES.navItem,
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            padding: collapsed ? '0.65rem 0' : undefined,
+          }}
           title={collapsed ? item.label : undefined}
           aria-expanded={open}
           onClick={() => {
@@ -85,17 +90,19 @@ function NavItemRow({ item }: { item: NavItem }) {
             setOpen(o => !o);
           }}
         >
-          <Icon size={15} style={{ flexShrink: 0 }} />
-          <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>
-          <ChevronDown
-            className="nav-chevron"
-            size={13}
-            style={{
-              transition: 'transform 0.2s',
-              transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
-              opacity: 0.5,
-            }}
-          />
+          <Icon size={iconSize} style={{ flexShrink: 0, transition: 'width 0.15s, height 0.15s' }} />
+          {!collapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
+          {!collapsed && (
+            <ChevronDown
+              className="nav-chevron"
+              size={13}
+              style={{
+                transition: 'transform 0.2s',
+                transform: open ? 'rotate(180deg)' : 'rotate(0deg)',
+                opacity: 0.5,
+              }}
+            />
+          )}
         </button>
         {open && !collapsed && (
           <div style={{
@@ -115,12 +122,16 @@ function NavItemRow({ item }: { item: NavItem }) {
     <Link
       href={item.href ?? '#'}
       className={`nav-item${isActive ? ' active' : ''}`}
-      style={{ fontSize: FONT_SIZES.navItem }}
+      style={{
+        fontSize: FONT_SIZES.navItem,
+        justifyContent: collapsed ? 'center' : 'flex-start',
+        padding: collapsed ? '0.65rem 0' : undefined,
+      }}
       title={collapsed ? item.label : undefined}
       onClick={() => setMobileOpen(false)}
     >
-      <Icon size={15} style={{ flexShrink: 0 }} />
-      <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>
+      <Icon size={iconSize} style={{ flexShrink: 0, transition: 'width 0.15s, height 0.15s' }} />
+      {!collapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
       {item.badge !== undefined && !collapsed && (
         <span style={{
           fontSize: FONT_SIZES.badge, fontWeight: 700,
@@ -164,7 +175,7 @@ export default function Sidebar() {
           alignItems: 'center',
           justifyContent: 'center',
           flexShrink: 0,
-          width:"100%"
+          width: '100%',
         }}>
           {/* Full Width & Height Image Box */}
           <div style={{
@@ -242,7 +253,7 @@ export default function Sidebar() {
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}>
                 <img
-                  src="/assets/EDS.png" // Replace with your company image path
+                  src="/assets/EDS.png"
                   alt="Company Logo"
                   style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                 />
@@ -266,14 +277,14 @@ export default function Sidebar() {
             aria-label="Logout"
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: '0.5rem', width: '100%', padding: '0.55rem 0.625rem', borderRadius: 8,
+              gap: '0.5rem', width: '100%', padding: collapsed ? '0.65rem 0' : '0.55rem 0.625rem', borderRadius: 8,
               background: 'rgb(193, 52, 52)', border: '1px solid rgba(255,255,255,0.08)',
               cursor: 'pointer', color: '#fff', fontSize: FONT_SIZES.body, fontWeight: 600,
               transition: 'background 0.12s, color 0.12s',
             }}
           >
-            <LogOut size={15} /> 
-            <span className="sidebar-label">Logout</span>
+            <LogOut size={collapsed ? 20 : 15} />
+            {!collapsed && <span className="sidebar-label">Logout</span>}
           </button>
         </div>
 
