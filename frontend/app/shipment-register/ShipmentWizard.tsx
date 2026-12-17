@@ -3,7 +3,35 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight, ChevronUp, ExternalLink, FileText, Plus, Save, Trash2, Upload, X } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Award,
+  BadgePercent,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Container,
+  CreditCard,
+  ExternalLink,
+  FileSpreadsheet,
+  FileText,
+  Landmark,
+  PackageCheck,
+  Paperclip,
+  Plus,
+  Receipt,
+  Save,
+  ShieldCheck,
+  Ship,
+  Ticket,
+  Trash2,
+  Truck,
+  Upload,
+  UserCheck,
+  X,
+} from 'lucide-react';
 import SearchableSelect from '@/components/SearchableSelect';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
@@ -40,11 +68,99 @@ const CODE_FIELD_FOR_MASTER: Partial<Record<string, string>> = {
   CHAAgentName: 'CHAAgentVendorCode',
 };
 
+// Distinct vibrant colors, icons & descriptions for every step
+const STEP_META: Record<string, { icon: React.ReactNode; desc: string; tone: string; tone2: string }> = {
+  Shipment: {
+    icon: <Ship size={20} />,
+    desc: 'General cargo details, division, supplier',
+    tone: '#2563eb',
+    tone2: '#38bdf8',
+  },
+  PurchaseOrder: {
+    icon: <FileText size={20} />,
+    desc: 'PO items, values, exchange rate',
+    tone: '#6366f1',
+    tone2: '#a855f7',
+  },
+  ProformaInvoice: {
+    icon: <FileSpreadsheet size={20} />,
+    desc: 'PI currency, advance payment details',
+    tone: '#0891b2',
+    tone2: '#2dd4bf',
+  },
+  CommercialInvoice: {
+    icon: <Receipt size={20} />,
+    desc: 'Commercial invoice & supplier billing',
+    tone: '#0d9488',
+    tone2: '#34d399',
+  },
+  BillOfEntry: {
+    icon: <ShieldCheck size={20} />,
+    desc: 'Official customs declaration & BOE',
+    tone: '#16a34a',
+    tone2: '#84cc16',
+  },
+  Transport: {
+    icon: <Truck size={20} />,
+    desc: 'Logistics, vessel, ports & mode',
+    tone: '#ea580c',
+    tone2: '#fb923c',
+  },
+  PaymentWorkflow: {
+    icon: <CreditCard size={20} />,
+    desc: 'Payment terms, due dates & approvals',
+    tone: '#d97706',
+    tone2: '#fbbf24',
+  },
+  BankDetails: {
+    icon: <Landmark size={20} />,
+    desc: 'Bank account, currency & references',
+    tone: '#0284c7',
+    tone2: '#6366f1',
+  },
+  GRNDocuments: {
+    icon: <PackageCheck size={20} />,
+    desc: 'Goods Receipt Note & warehouse docs',
+    tone: '#059669',
+    tone2: '#2dd4bf',
+  },
+  LetterOfCredit: {
+    icon: <Award size={20} />,
+    desc: 'LC number, bank & validity period',
+    tone: '#7c3aed',
+    tone2: '#ec4899',
+  },
+  Freight: {
+    icon: <Container size={20} />,
+    desc: 'Cargo freight & forwarder charges',
+    tone: '#0284c7',
+    tone2: '#06b6d4',
+  },
+  EPCG: {
+    icon: <BadgePercent size={20} />,
+    desc: 'EPCG licensing & customs incentive',
+    tone: '#c026d3',
+    tone2: '#f43f5e',
+  },
+  ScripDetails: {
+    icon: <Ticket size={20} />,
+    desc: 'Trade scrip, duty credit & port',
+    tone: '#ca8a04',
+    tone2: '#f59e0b',
+  },
+  CHAAgent: {
+    icon: <UserCheck size={20} />,
+    desc: 'Clearing agent & customs broker',
+    tone: '#e11d48',
+    tone2: '#f97316',
+  },
+};
+
 export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipmentNo?: string; readOnly?: boolean }) {
   const { fetchWithAuth } = useAuth();
   const [data, setData] = useState<FormData>({});
-  const [openList, setOpenList] = useState<number[]>([0]); // view mode: expanded sections
-  const [active, setActive] = useState<number | null>(null); // entry mode: section shown in the dialog
+  const [openList, setOpenList] = useState<number[]>([0]);
+  const [active, setActive] = useState<number | null>(null);
   const [saved, setSaved] = useState(shipmentNo ?? '');
   const [loading, setLoading] = useState(!!shipmentNo);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -181,13 +297,12 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
         setLoading(false);
       }
     })();
-    // load once per shipment
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shipmentNo]);
 
   const rowsOf = (name: string): Row[] => (data[name]?.length ? data[name] : [{}]);
   const setValue = (name: string, i: number, key: string, value: string) => {
-    if (key === 'ShipmentNo') setMessage({ text: '', error: false }); // clears the "enter the shipment no" warning
+    if (key === 'ShipmentNo') setMessage({ text: '', error: false });
     setData((d) => {
       const rows = d[name]?.length ? [...d[name]] : [{}];
       rows[i] = { ...rows[i], [key]: value };
@@ -272,6 +387,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       document.body.style.overflow = '';
     };
   }, [dialogOpen]);
+
   const progress = (table: Table): 'done' | 'part' | 'none' => {
     const keys = table.fields.filter((f) => f.type !== 'c' && f.type !== 'f').map((f) => f.key);
     if (CHILD_TABLES.has(table.name)) {
@@ -288,6 +404,23 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     if (!rows.some((r) => keys.some((k) => r[k]))) return 'none';
     return rows.every((r) => keys.every((k) => r[k])) ? 'done' : 'part';
   };
+
+  const completedCount = TABLES.filter((t) => progress(t) === 'done').length;
+  const attachmentCount =
+    Object.keys(pendingFiles).length +
+    TABLES.reduce((sum, table) => {
+      const fileKeys = table.fields.filter((f) => f.type === 'f').map((f) => f.key);
+      if (!fileKeys.length) return sum;
+      return (
+        sum +
+        (data[table.name] ?? []).reduce(
+          (rowSum, row) => rowSum + fileKeys.filter((k) => Boolean(row[k])).length,
+          0
+        )
+      );
+    }, 0);
+
+  const currentShipmentNo = (data.Shipment?.[0]?.ShipmentNo ?? saved ?? '').trim();
 
   const save = async () => {
     const no = (data.Shipment?.[0]?.ShipmentNo ?? '').trim();
@@ -410,7 +543,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
           disabled={busy}
           ariaLabel={f.label}
           placeholder={`Select ${f.label.toLowerCase()}`}
-          style={{ height: 40, borderRadius: 7 }}
+          style={{ height: 40, borderRadius: 8 }}
           onChange={(selected) => {
             onFieldChange(f.key, selected);
             const codeField = CODE_FIELD_FOR_MASTER[f.key];
@@ -511,7 +644,6 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     return v;
   };
 
-  // one row of the form per line defined in schema.ts
   const formLines = (table: Table, cell: (f: Field) => React.ReactNode, extra?: { after: string; node: React.ReactNode }) => (
     <div className="sw-lines">
       {Array.from(new Set(table.fields.map((f) => f.line))).map((line) => {
@@ -583,8 +715,6 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   if (loading) return <p style={{ padding: 24 }}>Loading shipment…</p>;
   if (loadFailed) return <p role="alert" style={{ padding: 24 }}>Could not load this shipment. Check the connection and open it again.</p>;
 
-
-  // the input fields of one section, shown in the entry dialog
   const fieldsFor = (table: Table) => (
     <>
       {CHILD_TABLES.has(table.name) ? (
@@ -639,92 +769,167 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
         </section>
       ) : (
         <section>
-        {rowsOf(table.name).map((row, i) => (
-          <div key={i} className="sw-row">
-            {formLines(
-              table,
-              (f) => (
-                <div key={f.key}>
-                  <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
-                  {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
-                </div>
-              ),
-              table.name === 'PurchaseOrder'
-                ? {
-                    after: 'ExchangeRate',
-                    node: (
-                      <div>
-                        <label>PO value in ₹</label>
-                        <output className="sw-input sw-total">
-                          {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
-                            ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
-                            : 'Enter PO value and rate'}
-                        </output>
-                      </div>
-                    ),
-                  }
-                : undefined,
-            )}
-            {i > 0 && (
-              <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
-                <Trash2 size={15} /> Remove
-              </button>
-            )}
-          </div>
-        ))}
-        {table.name !== 'Shipment' && (
-          <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: [...rowsOf(table.name), {}] }))}>
-            <Plus size={15} /> Add another {table.title}
-          </button>
-        )}
+          {rowsOf(table.name).map((row, i) => (
+            <div key={i} className="sw-row">
+              {formLines(
+                table,
+                (f) => (
+                  <div key={f.key}>
+                    <label htmlFor={`${table.name}-${f.key}-${i}`}>{f.label}{f.key === 'ShipmentNo' && <em> *</em>}</label>
+                    {control(table, f, i, row, (fieldKey, val) => setValue(table.name, i, fieldKey, val))}
+                  </div>
+                ),
+                table.name === 'PurchaseOrder'
+                  ? {
+                      after: 'ExchangeRate',
+                      node: (
+                        <div>
+                          <label>PO value in ₹</label>
+                          <output className="sw-input sw-total">
+                            {Number(row.TotalPOValue) && (row.POCurrency === 'INR' || Number(row.ExchangeRate))
+                              ? (Number(row.TotalPOValue) * (row.POCurrency === 'INR' ? 1 : Number(row.ExchangeRate))).toLocaleString('en-IN', { maximumFractionDigits: 2 })
+                              : 'Enter PO value and rate'}
+                          </output>
+                        </div>
+                      ),
+                    }
+                  : undefined,
+              )}
+              {i > 0 && (
+                <button type="button" className="sw-link" onClick={() => removeRow(table.name, i)}>
+                  <Trash2 size={15} /> Remove
+                </button>
+              )}
+            </div>
+          ))}
+          {table.name !== 'Shipment' && (
+            <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: [...rowsOf(table.name), {}] }))}>
+              <Plus size={15} /> Add another {table.title}
+            </button>
+          )}
         </section>
       )}
     </>
   );
 
-  const stateText = { done: 'Complete', part: 'Partially complete', none: 'Not started' };
+  const stateText = { done: 'Complete', part: 'In progress', none: 'Not started' };
 
-  const ball = (s: number, onClick: () => void) => (
-    <button type="button" className="sw-ball" onClick={onClick} aria-label={`${s + 1}. ${TABLES[s].title}`}>
-      {progress(TABLES[s]) === 'done' ? <Check size={18} /> : s + 1}
-    </button>
+  const metaFor = (name: string) =>
+    STEP_META[name] ?? { icon: <FileText size={20} />, desc: 'Enter section details', tone: '#2563eb', tone2: '#6366f1' };
+
+  const statusPill = (state: 'done' | 'part' | 'none') => (
+    <span className={`sw-pill ${state}`}>
+      <span className="sw-pill-dot" />
+      {stateText[state]}
+    </span>
   );
 
-  // view mode: expandable section
+  // Reusable colorful circular step tracker
+  const circleTracker = (compact = false) => (
+    <div className={`sw-progress-track${compact ? ' compact' : ''}`} aria-label="Step progress">
+      {TABLES.map((t, idx) => {
+        const st = progress(t);
+        const m = metaFor(t.name);
+        const isActive = active === idx;
+        return (
+          <React.Fragment key={t.name}>
+            <button
+              type="button"
+              className={`sw-track-dot ${st}${isActive ? ' active' : ''}`}
+              title={`${idx + 1}. ${t.title} (${stateText[st]})`}
+              onClick={() => setActive(idx)}
+              style={
+                st === 'done'
+                  ? undefined
+                  : isActive
+                  ? { background: `linear-gradient(135deg, ${m.tone}, ${m.tone2})`, borderColor: m.tone, color: '#fff', boxShadow: `0 0 0 4px ${m.tone}33` }
+                  : { borderColor: m.tone, color: m.tone, background: `${m.tone}14` }
+              }
+            >
+              {st === 'done' ? <Check size={compact ? 11 : 13} strokeWidth={3} /> : idx + 1}
+            </button>
+            {idx < TABLES.length - 1 && (
+              <span
+                className={`sw-track-line${st === 'done' ? ' done' : ''}`}
+                style={st === 'done' ? undefined : { background: `linear-gradient(90deg, ${m.tone}55, ${metaFor(TABLES[idx + 1].name).tone}55)` }}
+              />
+            )}
+          </React.Fragment>
+        );
+      })}
+    </div>
+  );
+
+  // View mode: expandable colorful card
   const step = (s: number) => {
     const table = TABLES[s];
     const open = openList.includes(s);
     const state = progress(table);
+    const meta = metaFor(table.name);
     return (
-      <div key={table.name} className={`sw-step ${state}`}>
-        {ball(s, () => toggle(s))}
-        <div className={`sw-panel${open ? ' open' : ''}`}>
-          <button type="button" className="sw-head" aria-expanded={open} onClick={() => toggle(s)}>
+      <div
+        key={table.name}
+        className={`sw-card-wrap ${state}${open ? ' open' : ''}`}
+        style={{ '--step-tone': meta.tone, '--step-tone2': meta.tone2 } as React.CSSProperties}
+      >
+        <button type="button" className="sw-card-head" aria-expanded={open} onClick={() => toggle(s)}>
+          <span
+            className={`sw-num ${state}`}
+            style={state === 'done' ? undefined : { background: `linear-gradient(135deg, ${meta.tone}, ${meta.tone2})` }}
+          >
+            {state === 'done' ? <Check size={16} /> : s + 1}
+          </span>
+          <span
+            className="sw-icon-box"
+            style={{ color: meta.tone, background: `${meta.tone}1a`, borderColor: `${meta.tone}44` }}
+          >
+            {meta.icon}
+          </span>
+          <span className="sw-card-text">
             <b>{table.title}</b>
-            <small>{stateText[state]}</small>
-            {open ? <ChevronUp size={20} /> : <ChevronDown size={20} />}
-          </button>
-          {open && <div className="sw-body">{summary([table])}</div>}
-        </div>
+            <small>{meta.desc}</small>
+          </span>
+          {statusPill(state)}
+          <span className="sw-chev">{open ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</span>
+        </button>
+        {open && <div className="sw-body">{summary([table])}</div>}
       </div>
     );
   };
 
-  // entry mode: a box that opens the section in a dialog
+  // Entry mode: colorful graphical step card
   const tile = (s: number) => {
     const table = TABLES[s];
     const state = progress(table);
+    const meta = metaFor(table.name);
     return (
-      <div key={table.name} className={`sw-step ${state}`}>
-        {ball(s, () => setActive(s))}
-        <div className={`sw-panel${active === s ? ' open' : ''}`}>
-          <button type="button" className="sw-head" aria-haspopup="dialog" onClick={() => setActive(s)}>
-            <b>{table.title}</b>
-            <small>{stateText[state]}</small>
-            <ChevronRight size={20} />
-          </button>
-        </div>
-      </div>
+      <button
+        key={table.name}
+        type="button"
+        className={`sw-tile ${state}${active === s ? ' active' : ''}`}
+        style={{ '--step-tone': meta.tone, '--step-tone2': meta.tone2 } as React.CSSProperties}
+        aria-haspopup="dialog"
+        onClick={() => setActive(s)}
+      >
+        <span
+          className={`sw-num ${state}`}
+          style={state === 'done' ? undefined : { background: `linear-gradient(135deg, ${meta.tone}, ${meta.tone2})`, boxShadow: `0 4px 10px ${meta.tone}38` }}
+        >
+          {state === 'done' ? <Check size={16} /> : s + 1}
+        </span>
+        <span
+          className="sw-icon-box"
+          style={{ color: meta.tone, background: `${meta.tone}1a`, borderColor: `${meta.tone}44` }}
+        >
+          {meta.icon}
+        </span>
+        <span className="sw-card-text">
+          <b>{table.title}</b>
+          <small>{meta.desc}</small>
+        </span>
+        {statusPill(state)}
+        <span className="sw-chev" style={{ color: meta.tone }}><ChevronRight size={18} /></span>
+      </button>
     );
   };
 
@@ -733,22 +938,89 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const dialog = () => {
     if (active === null) return null;
     const table = TABLES[active];
+    const meta = metaFor(table.name);
+    const state = progress(table);
+    const pct = Math.round(((active + 1) / TABLES.length) * 100);
+
     return createPortal(
       <div className="sw sw-back" onClick={(e) => e.target === e.currentTarget && setActive(null)}>
         <style>{CSS}</style>
-        <div className="sw-dialog" role="dialog" aria-modal="true" aria-label={table.title}>
-          <header>
-            <h3>{active + 1}. {table.title}</h3>
-            <button type="button" aria-label="Close" onClick={() => setActive(null)}><X size={20} /></button>
+        <div
+          className="sw-dialog"
+          role="dialog"
+          aria-modal="true"
+          aria-label={table.title}
+          style={{ '--step-tone': meta.tone, '--step-tone2': meta.tone2 } as React.CSSProperties}
+        >
+          {/* Vibrant gradient top bar */}
+          <div className="sw-dialog-progress">
+            <span style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${meta.tone}, ${meta.tone2})` }} />
+          </div>
+
+          <header
+            style={{
+              background: `linear-gradient(135deg, ${meta.tone} 0%, ${meta.tone2} 100%)`,
+              color: '#fff',
+            }}
+          >
+            <div className="sw-dialog-title">
+              <span className="sw-dialog-num">
+                {state === 'done' ? <Check size={18} strokeWidth={3} /> : active + 1}
+              </span>
+              <span className="sw-dialog-icon">
+                {meta.icon}
+              </span>
+              <div>
+                <div className="sw-dialog-heading">
+                  <h3>{table.title}</h3>
+                  <span className="sw-dialog-pill">{stateText[state]}</span>
+                </div>
+                <p>{meta.desc}</p>
+              </div>
+            </div>
+            <button type="button" className="sw-close-btn" aria-label="Close" onClick={() => setActive(null)}>
+              <X size={20} />
+            </button>
           </header>
-          {/* the key resets the scroll position when moving between sections */}
-          <div key={table.name} className="sw-body">{fieldsFor(table)}</div>
+
+          {/* Centered circular step tracker inside dialog */}
+          <div className="sw-dialog-stepper">
+            {circleTracker(true)}
+          </div>
+
+          <div key={table.name} className="sw-body sw-dialog-body">
+            {fieldsFor(table)}
+          </div>
+
           <footer>
-            {note}
+            <div className="sw-dialog-foot-left">
+              <span
+                className="sw-step-badge"
+                style={{ background: `${meta.tone}1c`, color: meta.tone, border: `1px solid ${meta.tone}44` }}
+              >
+                Step {active + 1} of {TABLES.length}
+              </span>
+              {note}
+            </div>
             <div className="sw-actions">
-              {active > 0 && <button type="button" className="sw-btn ghost" onClick={() => setActive(active - 1)}><ArrowLeft size={16} /> Back</button>}
-              {active < TABLES.length - 1 && <button type="button" className="sw-btn ghost" onClick={() => setActive(active + 1)}>Next <ArrowRight size={16} /></button>}
-              <button type="button" className="sw-btn" onClick={() => setActive(null)}><Check size={16} /> Done</button>
+              {active > 0 && (
+                <button type="button" className="sw-btn ghost" onClick={() => setActive(active - 1)}>
+                  <ArrowLeft size={16} /> Back
+                </button>
+              )}
+              {active < TABLES.length - 1 && (
+                <button
+                  type="button"
+                  className="sw-btn"
+                  style={{ background: `linear-gradient(135deg, ${meta.tone}, ${meta.tone2})`, borderColor: meta.tone }}
+                  onClick={() => setActive(active + 1)}
+                >
+                  Next <ArrowRight size={16} />
+                </button>
+              )}
+              <button type="button" className="sw-btn done-btn" onClick={() => setActive(null)}>
+                <Check size={16} /> Done
+              </button>
             </div>
           </footer>
         </div>
@@ -760,23 +1032,79 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   return (
     <div className="sw">
       <style>{CSS}</style>
+
       {readOnly && (
         <Tracker
           status={data.Shipment?.[0]?.Status}
           mode={data.Transport?.[0]?.ShipmentMode}
-          notes={[data.PurchaseOrder?.[0]?.CountryOfOrigin, data.Transport?.[0]?.ShipmentMode, data.Transport?.[0]?.PortOfDelivery, data.CHAAgent?.[0]?.CHAAgentName, data.GRNDocuments?.[0]?.GRNNumber]}
+          notes={[
+            data.PurchaseOrder?.[0]?.CountryOfOrigin,
+            data.Transport?.[0]?.ShipmentMode,
+            data.Transport?.[0]?.PortOfDelivery,
+            data.CHAAgent?.[0]?.CHAAgentName,
+            data.GRNDocuments?.[0]?.GRNNumber,
+          ]}
         />
       )}
+
       {readOnly ? (
         <div>
-          <button type="button" className="sw-link" onClick={() => setOpenList(openList.length === TABLES.length ? [] : TABLES.map((_, i) => i))}>
+          <button type="button" className="sw-link" style={{ marginBottom: 12 }} onClick={() => setOpenList(openList.length === TABLES.length ? [] : TABLES.map((_, i) => i))}>
             {openList.length === TABLES.length ? 'Shrink all' : 'Expand all'}
           </button>
-          {TABLES.map((_, i) => step(i))}
+          <div className="sw-view-list">{TABLES.map((_, i) => step(i))}</div>
         </div>
       ) : (
         <>
-          {/* sections 1-7 on the left, 8-14 on the right */}
+          {/* Colorful Hero Banner & Centered Circular Tracker */}
+          <div className="sw-hero">
+            <div className="sw-hero-top">
+              <div className="sw-hero-title">
+                <span className="sw-hero-badge"><Ship size={18} /></span>
+                <div>
+                  <h2>Shipment Registration</h2>
+                </div>
+              </div>
+              <div className="sw-hero-stats">
+                <div className="sw-stat s-blue">
+                  <span>Total Steps</span>
+                  <strong>{TABLES.length}</strong>
+                </div>
+                <div className="sw-stat s-purple">
+                  <span>Status</span>
+                  <strong>{saved ? 'Saved' : 'Draft'}</strong>
+                </div>
+                <div className="sw-stat s-green">
+                  <span>Completed</span>
+                  <strong>{completedCount}/{TABLES.length}</strong>
+                </div>
+                <div className="sw-stat s-amber">
+                  <span>Shipment ID</span>
+                  <strong>{currentShipmentNo || '[Pending]'}</strong>
+                </div>
+              </div>
+            </div>
+
+            {circleTracker(false)}
+          </div>
+
+          {/* Colorful Summary Strip */}
+          <div className="sw-meta-strip">
+            <div className="sw-meta-chip c-blue">
+              <FileText size={15} /> <b>{TABLES.length} Sequential Steps</b>
+            </div>
+            <div className="sw-meta-chip c-green">
+              <Check size={15} /> Completed: <b>{completedCount}/{TABLES.length}</b>
+            </div>
+            <div className="sw-meta-chip c-purple">
+              <Paperclip size={15} /> Attachments: <b>{attachmentCount}</b>
+            </div>
+            <div className="sw-meta-chip c-amber right">
+              Draft Status: <b>{saved ? `Saved (${saved})` : 'Pending Save'}</b>
+            </div>
+          </div>
+
+          {/* 2-Column Vibrant Graphical Cards Grid */}
           <div className="sw-cols">
             {[0, 7].map((start) => (
               <div key={start} className="sw-col">
@@ -784,11 +1112,36 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
               </div>
             ))}
           </div>
+
+          {/* Footer Action Bar */}
           <div className="sw-submit">
-            {active === null && note}
-            <button type="button" className="sw-btn" disabled={busy} onClick={save}>
-              <Save size={16} /> {busy ? 'Saving…' : 'Save & Submit'}
-            </button>
+            <div className="sw-submit-left">
+              {active === null && note}
+            </div>
+            <div className="sw-actions">
+              <button
+                type="button"
+                className="sw-btn primary-grad"
+                disabled={busy}
+                onClick={save}
+              >
+                <Save size={16} /> {busy ? 'Saving…' : 'Save & Submit'}
+              </button>
+              {!saved && (
+                <button
+                  type="button"
+                  className="sw-btn ghost"
+                  disabled={busy}
+                  onClick={() => {
+                    setData({});
+                    setPendingFiles({});
+                    setMessage({ text: '', error: false });
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+            </div>
           </div>
           {dialog()}
         </>
@@ -798,67 +1151,457 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
 }
 
 const CSS = `
-.sw{font-family:var(--font-family,inherit);--ac:var(--accent-blue,#1565e0);--ln:#b6c2d9;color:var(--text-primary,#0f1c3f);background:var(--bg-card,#fff);padding:20px;border-radius:12px}
-.sw button{font:inherit;cursor:pointer;background:none;border:0;color:inherit}
-.sw button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
-.sw{container-type:inline-size}
-.sw-step{display:grid;grid-template-columns:38px minmax(0,1fr);column-gap:14px;position:relative;padding-bottom:12px;scroll-margin-top:8px}
-.sw-step::before{content:'';position:absolute;left:17px;top:46px;bottom:-8px;width:4px;border-radius:4px;background:var(--ln)}
-.sw-step:last-of-type::before{display:none}
-.sw-step.done::before{background:var(--accent-green,#10b981)}
-.sw .sw-ball{position:sticky;top:8px;z-index:1;align-self:start;display:flex;align-items:center;justify-content:center;width:38px;height:38px;margin-top:8px;padding:0;border-radius:50%;border:3px solid var(--ln);background:var(--bg-card,#fff);font-weight:700;transition:box-shadow .2s}
-.sw .done>.sw-ball{background:var(--accent-green,#10b981);border-color:var(--accent-green,#10b981);color:#fff}
-.sw .part>.sw-ball{border-color:#f59e0b;color:#b45309}
-.sw .sw-step:has(>.open)>.sw-ball{box-shadow:0 0 0 5px rgba(59,130,246,.22)}
-.sw svg{flex:none}
-.done .sw-head small{color:var(--accent-green,#087f5b)}.part .sw-head small{color:#b45309}
-.sw-head small{font-size:var(--font-size-body-compact,12px);color:var(--text-secondary,#667085)}
-.sw-panel{border:1px solid var(--ln);border-radius:10px;min-width:0}
-.sw-panel.open{border-color:var(--ac)}
-.sw .sw-head{border-radius:9px;display:flex;align-items:center;gap:16px;width:100%;padding:16px 22px;text-align:left;background:var(--bg-secondary,#f5f7fc)}
-.sw .open>.sw-head{border-radius:9px 9px 0 0;background:rgba(59,130,246,.12);color:var(--ac)}
-.sw-head b{flex:1;color:var(--text-primary,#0f1c3f)}
-.sw-body{padding:18px 22px}
-.sw h4{margin:6px 0 12px;font-size:var(--font-size-body,14px);color:var(--ac)}
-.sw section{margin-bottom:20px}
-.sw-row+.sw-row{border-top:1px dashed var(--ln);margin-top:14px;padding-top:14px}
-.sw-po-group{border:1px solid var(--ln);border-radius:8px;padding:14px 16px;margin-bottom:14px;background:var(--bg-card,#fff)}
-.sw-po-badge{display:inline-block;margin-bottom:10px;padding:3px 10px;border-radius:999px;background:rgba(59,130,246,.12);color:var(--ac);font-size:var(--font-size-body-compact,12px);font-weight:600}
-.sw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:16px 26px;margin:0}
-.sw label{display:block;margin-bottom:6px;font-size:var(--font-size-body,14px);font-weight:500}.sw em{color:#e5484d;font-style:normal}
-.sw-lines{display:flex;flex-direction:column;gap:16px}
-.sw-line{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 26px;align-items:start}
-.sw .sw-total{display:flex;align-items:center;font-weight:700}
-.sw .sw-input,.sw .sw-input input{background-color:var(--bg-card,#fff)!important}
-.sw-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px;align-items:start}
-.sw-col{min-width:0}
-@container (max-width:860px){.sw-cols{grid-template-columns:minmax(0,1fr)}}
-.sw-body{container:swbody / inline-size}
-@container swbody (max-width:760px){.sw-line{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@container swbody (max-width:340px){.sw-line{grid-template-columns:minmax(0,1fr)}}
-.sw-input{width:100%;box-sizing:border-box;height:40px;padding:0 12px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-card,#fff);color:inherit;font:inherit;font-size:var(--font-size-body,14px)}
-.sw-attach{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.sw .sw-upload-btn{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;margin:0;border:1px dashed var(--ac);border-radius:7px;background:var(--bg-card,#fff);color:var(--ac);font-size:var(--font-size-body-compact,13px);font-weight:600;cursor:pointer;white-space:nowrap}
-.sw .sw-upload-btn:hover{background:rgba(59,130,246,.12)}
-.sw-file-chip{display:inline-flex;align-items:center;gap:6px;max-width:100%;height:34px;padding:0 10px;border:1px solid var(--ln);border-radius:7px;background:var(--bg-secondary,#f5f7fc);font-size:var(--font-size-body-compact,12px)}
-.sw-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
-.sw-file-action{display:inline-flex;align-items:center;color:var(--text-secondary,#667085);padding:2px}
-.sw-file-action:hover{color:var(--ac)}
-.sw-input:focus{outline:2px solid var(--ac);border-color:transparent}
-.sw dt,.sw-muted{font-size:var(--font-size-body-compact,12px);color:var(--text-secondary,#667085)}.sw dd{margin:2px 0 0;font-size:var(--font-size-body,14px);overflow-wrap:anywhere}
-.sw .sw-link{display:inline-flex;align-items:center;gap:5px;margin-top:10px;padding:0;color:var(--ac);font-size:var(--font-size-body-compact,13px)}
-.sw-actions{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
-.sw-submit{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding-top:6px}
-.sw-submit p,.sw-dialog footer p{margin:0}
-.sw.sw-back{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:16px;border-radius:0;background:rgba(10,18,40,.55)}
-.sw-dialog{display:flex;flex-direction:column;width:min(1040px,100%);max-height:100%;overflow:hidden;border-radius:14px;background:var(--bg-card,#fff);box-shadow:0 30px 80px rgba(4,12,32,.4)}
-.sw-dialog header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;border-bottom:1px solid var(--ln)}
-.sw-dialog h3{margin:0;font-size:18px}
-.sw-dialog .sw-body{flex:1;min-height:0;overflow-y:auto}
-.sw-dialog footer{display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:14px;padding:12px 22px;border-top:1px solid var(--ln)}
-.sw .sw-btn{display:inline-flex;align-items:center;gap:8px;padding:10px 22px;border-radius:7px;background:var(--ac);border:1px solid var(--ac);color:#fff;font-weight:600}
-.sw .sw-btn.ghost{background:transparent;color:var(--ac)}
-.sw-msg{color:var(--accent-green,#087f5b)}.sw-msg.err{color:var(--accent-red,#d92d20)}
-@container (max-width:720px){.sw-step{grid-template-columns:30px minmax(0,1fr);column-gap:8px}.sw .sw-ball{width:30px;height:30px}.sw-step::before{left:13px;top:38px}.sw-head small{display:none}.sw .sw-head{padding:12px;gap:8px}.sw-body{padding:12px}}
-@media(max-width:600px){.sw{padding:8px}}
+.sw {
+  font-family: var(--font-family, inherit);
+  --ac: var(--accent-blue, #2563eb);
+  --ac-soft: rgba(37, 99, 235, 0.12);
+  --ln: var(--border-color, #d6dfee);
+  --surface: var(--bg-secondary, #f4f7ff);
+  --card: var(--bg-card, #ffffff);
+  --text: var(--text-primary, #0f1c3f);
+  --muted: var(--text-secondary, #64748b);
+  --green: #10b981;
+  --amber: #f59e0b;
+  color: var(--text);
+  background: var(--card);
+  padding: 20px;
+  border-radius: 16px;
+  container-type: inline-size;
+}
+.sw button { font: inherit; cursor: pointer; background: none; border: 0; color: inherit; }
+.sw button:focus-visible { outline: 2px solid var(--ac); outline-offset: 2px; }
+.sw svg { flex: none; }
+
+/* Colorful Hero Banner */
+.sw-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 20px 22px;
+  margin-bottom: 14px;
+  border: 1px solid rgba(37, 99, 235, 0.25);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.10) 0%, rgba(124, 58, 237, 0.08) 50%, rgba(14, 165, 233, 0.10) 100%);
+}
+.sw-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.sw-hero-title { display: flex; align-items: center; gap: 12px; }
+.sw-hero-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(37, 99, 235, 0.35);
+}
+.sw-hero h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--text); }
+.sw-hero-title p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+
+/* Hero Stat Pills */
+.sw-hero-stats { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.sw-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  min-width: 82px;
+}
+.sw-stat span { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; font-weight: 700; }
+.sw-stat strong { font-size: 14px; font-weight: 800; }
+.sw-stat.s-blue { background: rgba(37, 99, 235, 0.12); border-color: rgba(37, 99, 235, 0.28); color: #2563eb; }
+.sw-stat.s-purple { background: rgba(124, 58, 237, 0.12); border-color: rgba(124, 58, 237, 0.28); color: #7c3aed; }
+.sw-stat.s-green { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.28); color: #059669; }
+.sw-stat.s-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.32); color: #d97706; }
+
+/* Centered Colorful Circular Step Tracker */
+.sw-progress-track {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  width: 100%;
+  padding: 12px 6px 4px;
+  border-top: 1px solid rgba(37, 99, 235, 0.18);
+}
+.sw-progress-track.compact {
+  padding: 10px 8px;
+  border-top: 0;
+}
+.sw-track-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #2563eb;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 0;
+  flex: none;
+  transition: transform .15s, box-shadow .2s;
+}
+.sw-progress-track.compact .sw-track-dot {
+  width: 24px;
+  height: 24px;
+  font-size: 10px;
+}
+.sw-track-dot:hover { transform: scale(1.18); }
+.sw-track-dot.done {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border-color: #10b981;
+  color: #fff;
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.35);
+}
+.sw-track-dot.part {
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  border-color: #f59e0b;
+  color: #fff;
+}
+.sw-track-dot.active { transform: scale(1.15); }
+.sw-track-line { width: 20px; height: 3px; border-radius: 3px; flex: none; }
+.sw-progress-track.compact .sw-track-line { width: 14px; height: 2px; }
+.sw-track-line.done { background: linear-gradient(90deg, #10b981, #34d399); }
+
+/* Colorful Summary Strip */
+.sw-meta-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.sw-meta-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.sw-meta-chip.c-blue { background: rgba(37, 99, 235, 0.12); color: #2563eb; border-color: rgba(37, 99, 235, 0.25); }
+.sw-meta-chip.c-green { background: rgba(16, 185, 129, 0.12); color: #059669; border-color: rgba(16, 185, 129, 0.25); }
+.sw-meta-chip.c-purple { background: rgba(124, 58, 237, 0.12); color: #7c3aed; border-color: rgba(124, 58, 237, 0.25); }
+.sw-meta-chip.c-amber { background: rgba(245, 158, 11, 0.14); color: #d97706; border-color: rgba(245, 158, 11, 0.30); }
+.sw-meta-chip.right { margin-left: auto; }
+
+/* Step Grid & Cards */
+.sw-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+.sw-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sw-view-list { display: flex; flex-direction: column; gap: 12px; }
+
+.sw-tile, .sw-card-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 13px 16px;
+  text-align: left;
+  border-radius: 13px;
+  border: 1px solid var(--ln);
+  border-left: 4px solid var(--step-tone, #2563eb);
+  background: var(--card);
+  transition: border-color .18s, box-shadow .18s, transform .12s, background .18s;
+}
+.sw-tile:hover, .sw-card-head:hover {
+  border-color: var(--step-tone, #2563eb);
+  background: color-mix(in srgb, var(--step-tone, #2563eb) 7%, var(--card));
+  box-shadow: 0 6px 16px rgba(15, 28, 63, 0.08);
+  transform: translateY(-1px);
+}
+.sw-tile.active {
+  border-color: var(--step-tone, #2563eb);
+  background: color-mix(in srgb, var(--step-tone, #2563eb) 12%, var(--card));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--step-tone, #2563eb) 22%, transparent);
+}
+.sw-tile.done { border-left-color: var(--green); }
+
+.sw-card-wrap {
+  border: 1px solid var(--ln);
+  border-radius: 13px;
+  overflow: hidden;
+  background: var(--card);
+}
+.sw-card-wrap .sw-card-head { border: 0; border-left: 4px solid var(--step-tone, #2563eb); border-radius: 0; }
+.sw-card-wrap.open { border-color: var(--step-tone, #2563eb); }
+.sw-card-wrap.open .sw-card-head {
+  background: color-mix(in srgb, var(--step-tone, #2563eb) 12%, var(--card));
+  border-bottom: 1px solid var(--ln);
+}
+
+.sw-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #2563eb;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  flex: none;
+}
+.sw-num.done { background: linear-gradient(135deg, #10b981, #059669); }
+
+.sw-icon-box {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 11px;
+  border: 1px solid transparent;
+  flex: none;
+}
+
+.sw-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.sw-card-text b { font-size: 14px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sw-card-text small { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Status Pill Badge */
+.sw-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1px solid color-mix(in srgb, var(--step-tone, #64748b) 35%, transparent);
+  background: color-mix(in srgb, var(--step-tone, #64748b) 10%, transparent);
+  color: var(--step-tone, var(--muted));
+}
+.sw-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.sw-pill.done { color: #059669; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.14); }
+.sw-pill.part { color: #d97706; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.14); }
+
+.sw-chev { display: inline-flex; align-items: center; }
+
+/* Form Body */
+.sw-body { padding: 18px 22px; container: swbody / inline-size; }
+.sw h4 { margin: 6px 0 12px; font-size: 14px; color: var(--ac); }
+.sw section { margin-bottom: 20px; }
+.sw-row + .sw-row { border-top: 1px dashed var(--ln); margin-top: 14px; padding-top: 14px; }
+.sw-po-group { border: 1px solid var(--ln); border-radius: 10px; padding: 16px; margin-bottom: 14px; background: var(--card); }
+.sw-po-badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--step-tone, #2563eb), var(--step-tone2, #6366f1));
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.sw-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 16px 26px; margin: 0; }
+.sw label { display: block; margin-bottom: 6px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+.sw em { color: #e5484d; font-style: normal; }
+.sw-lines { display: flex; flex-direction: column; gap: 16px; }
+.sw-line { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px 22px; align-items: start; }
+.sw .sw-total { display: flex; align-items: center; font-weight: 700; color: #059669; }
+.sw .sw-input, .sw .sw-input input { background-color: var(--card) !important; }
+.sw-input { width: 100%; box-sizing: border-box; height: 40px; padding: 0 12px; border: 1px solid var(--ln); border-radius: 8px; background: var(--card); color: inherit; font: inherit; font-size: 14px; }
+.sw-input:focus { outline: none; border-color: var(--step-tone, var(--ac)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--step-tone, var(--ac)) 22%, transparent); }
+.sw-attach { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.sw .sw-upload-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 40px;
+  padding: 0 14px;
+  margin: 0;
+  border: 1.5px dashed var(--step-tone, var(--ac));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--step-tone, var(--ac)) 8%, var(--card));
+  color: var(--step-tone, var(--ac));
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.sw .sw-upload-btn:hover { background: color-mix(in srgb, var(--step-tone, var(--ac)) 16%, var(--card)); }
+.sw-file-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--ln); border-radius: 7px; background: var(--surface); font-size: 12px; }
+.sw-file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 160px; }
+.sw-file-action { display: inline-flex; align-items: center; color: var(--muted); padding: 2px; }
+.sw-file-action:hover { color: var(--ac); }
+.sw dt, .sw-muted { font-size: 12px; color: var(--muted); }
+.sw dd { margin: 2px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.sw .sw-link { display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 0; color: var(--step-tone, var(--ac)); font-size: 13px; font-weight: 600; }
+
+/* Action Footer */
+.sw-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.sw-submit {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ln);
+}
+.sw-submit-left { flex: 1; }
+.sw-submit p, .sw-dialog footer p { margin: 0; }
+.sw .sw-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 22px;
+  border-radius: 9px;
+  background: var(--ac);
+  border: 1px solid var(--ac);
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  transition: transform .12s, filter .15s;
+}
+.sw .sw-btn.primary-grad {
+  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  border: 0;
+  box-shadow: 0 6px 16px rgba(37, 99, 235, 0.3);
+}
+.sw .sw-btn.done-btn {
+  background: linear-gradient(135deg, #10b981, #059669);
+  border: 0;
+  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+}
+.sw .sw-btn:hover { filter: brightness(1.06); transform: translateY(-1px); }
+.sw .sw-btn.ghost { background: transparent; color: var(--ac); border-color: var(--ln); }
+.sw-msg { color: var(--green); font-size: 13px; font-weight: 600; }
+.sw-msg.err { color: #e11d48; }
+
+/* Vibrant Graphical Modal Dialog */
+.sw.sw-back { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 16px; border-radius: 0; background: rgba(10, 18, 40, .62); backdrop-filter: blur(4px); }
+.sw-dialog { display: flex; flex-direction: column; width: min(1060px, 100%); max-height: 100%; overflow: hidden; border-radius: 16px; background: var(--card); border: 1px solid var(--ln); box-shadow: 0 32px 90px rgba(4, 12, 32, .5); }
+.sw-dialog-progress { height: 5px; width: 100%; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
+.sw-dialog-progress span { display: block; height: 100%; transition: width .25s ease; }
+.sw-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 22px; }
+.sw-dialog-title { display: flex; align-items: center; gap: 14px; }
+.sw-dialog-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.24);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+}
+.sw-dialog-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+.sw-dialog-heading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sw-dialog h3 { margin: 0; font-size: 18px; font-weight: 800; color: #fff; }
+.sw-dialog header p { margin: 2px 0 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.9); }
+.sw-dialog-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+}
+.sw-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+.sw-close-btn:hover { background: rgba(255, 255, 255, 0.32); }
+.sw-dialog-stepper {
+  background: var(--card);
+  border-bottom: 1px solid var(--ln);
+  padding: 4px 14px;
+}
+.sw-dialog .sw-body { flex: 1; min-height: 0; overflow-y: auto; }
+.sw-dialog-body {
+  background: color-mix(in srgb, var(--step-tone, #2563eb) 5%, var(--surface));
+  padding: 20px 22px;
+}
+.sw-dialog-body section {
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--step-tone, #2563eb) 22%, var(--ln));
+  border-top: 3px solid var(--step-tone, #2563eb);
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 0;
+  box-shadow: 0 4px 14px rgba(15, 28, 63, 0.06);
+}
+.sw-dialog-body .sw-po-group {
+  border: 1px solid color-mix(in srgb, var(--step-tone, #2563eb) 25%, var(--ln));
+  border-radius: 12px;
+  padding: 18px;
+}
+.sw-dialog footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 13px 22px;
+  border-top: 1px solid var(--ln);
+  background: var(--card);
+}
+.sw-dialog-foot-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sw-step-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+/* Responsive */
+@container (max-width: 920px) {
+  .sw-cols { grid-template-columns: minmax(0, 1fr); }
+  .sw-meta-chip.right { margin-left: 0; }
+}
+@container (max-width: 640px) {
+  .sw-card-text small, .sw-pill { display: none; }
+}
+@container swbody (max-width: 760px) { .sw-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container swbody (max-width: 340px) { .sw-line { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 600px) { .sw { padding: 10px; } }
 `;
