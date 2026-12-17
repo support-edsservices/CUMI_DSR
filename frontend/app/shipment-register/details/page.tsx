@@ -3,7 +3,10 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Check, Download, FileText, Package, Pencil, Plane, Printer, RefreshCw, Ship, ShieldCheck, ShoppingCart, TrainFront, Truck } from 'lucide-react';
+import {
+  CalendarDays, Check, ChevronRight, Download, FileText, IndianRupee, Package, Pencil, Printer, Receipt, Search,
+  Ship, ShieldCheck, ShoppingCart, TrainFront, Truck, Plane,
+} from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import { TABLES } from '../schema';
@@ -13,17 +16,53 @@ type Data = Record<string, Row[]>;
 
 const API = `${BASE_URL}/api/register`;
 const TABS = ['Overview', 'Documents', 'Invoices', 'Charges', 'Payments', 'History'];
-// Each mode has its own picture: icon, sky and ground colours
-const MODES: Record<string, { Icon: typeof Ship; sky: string; ground: string }> = {
-  Sea: { Icon: Ship, sky: '#bfe3ff', ground: '#1565c0' },
-  Air: { Icon: Plane, sky: '#7cc4fa', ground: '#e8f4ff' },
-  Road: { Icon: Truck, sky: '#ffe8c2', ground: '#4b5563' },
-  Train: { Icon: TrainFront, sky: '#d9f2e3', ground: '#6b4f3a' },
-  Courier: { Icon: Package, sky: '#eadcff', ground: '#6d4bb5' },
-};
+const MODE_ICONS: Record<string, typeof Ship> = { Sea: Ship, Air: Plane, Road: Truck, Train: TrainFront, Courier: Package };
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 const num = (v: unknown) => Number(v) || 0;
-const day = (v: unknown) => (v ? new Date(`${String(v).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).replace(/ /g, '-') : '');
+const day = (v: unknown) => {
+  if (!v) return '';
+  const [y, m, d] = String(v).slice(0, 10).split('-');
+  return `${d}-${MONTHS[Number(m) - 1]}-${y}`;
+};
+const time = (d: string) => Date.parse(d.replace(/-/g, ' '));
+const whole = (n: number) => Math.round(n).toLocaleString('en-IN');
+
+// Own drawing of the vehicle(s) for the shipment mode; shows ship and plane until a mode is chosen
+function ModeArt({ mode }: { mode: string }) {
+  const wheel = (x: number) => <circle key={x} cx={x} cy="88" r="8" fill="#14213d" stroke="#fff" strokeWidth="3" />;
+  return (
+    <svg className="sd-art" viewBox="0 0 260 110" role="img" aria-label={`${mode || 'Sea and air'} shipment`}>
+      {(mode === 'Sea' || !mode) && (
+        <g>
+          {['#e5533d', '#1a73e8', '#f59e0b', '#10b981', '#1a73e8'].map((c, i) => <rect key={i} x={92 + i * 24} y={i % 2 ? 44 : 52} width="22" height={i % 2 ? 28 : 20} fill={c} />)}
+          <path d="M60 70h190l-18 26H82z" fill="#0b2559" />
+          <rect x="66" y="42" width="20" height="28" fill="#fff" stroke="#0b2559" />
+          <path d="M40 100q14-8 28 0t28 0t28 0t28 0t28 0t28 0t28 0" fill="none" stroke="#1a73e8" strokeWidth="3" />
+        </g>
+      )}
+      {(mode === 'Air' || !mode) && (
+        <path transform={mode ? 'translate(60 14) scale(1.5)' : 'translate(4 0) scale(.75)'} fill="#1a73e8" d="M4 30l8-3 14 6 22-3L30 6l9-2 34 22 24-3c9-1 11 9 2 11L45 45 22 43z" />
+      )}
+      {(mode === 'Road' || mode === 'Courier') && (
+        <g>
+          <rect x="60" y="30" width="120" height="52" rx="4" fill={mode === 'Road' ? '#1a73e8' : '#7c4dcc'} />
+          <path d="M184 46h34l22 22v14h-56z" fill="#0b2559" />
+          {[88, 114, 214].map(wheel)}
+        </g>
+      )}
+      {mode === 'Train' && (
+        <g>
+          {[30, 100].map((x) => <rect key={x} x={x} y="40" width="64" height="40" rx="4" fill="#10b981" />)}
+          <path d="M170 30h44q34 8 36 50h-80z" fill="#0b2559" />
+          {[46, 78, 116, 148, 188, 228].map(wheel)}
+          <path d="M20 99h235" stroke="#6b4f3a" strokeWidth="3" />
+        </g>
+      )}
+    </svg>
+  );
+}
+
 const amount = (n: number) => (n ? n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '—');
 
 export default function ShipmentDetailsPage() {
@@ -68,7 +107,7 @@ export default function ShipmentDetailsPage() {
 
   const head = rows('Shipment')[0] ?? {};
   const mode = all('Transport', 'ShipmentMode').split(', ')[0];
-  const { Icon, sky, ground } = MODES[mode] ?? MODES.Courier;
+  const Icon = MODE_ICONS[mode] ?? Ship;
   const status = head.Status || 'Pending Shipment';
   const blNo = all('Transport', 'BLNo') || all('Transport', 'BL_MAWBNo');
   const blDate = date('Transport', 'BLDate') || date('Transport', 'BL_MAWBDate');
@@ -103,16 +142,6 @@ export default function ShipmentDetailsPage() {
   const usd = (n: number) => (rate ? amount(n / rate) : '—');
 
   const unpaid = rows('PurchaseOrder').some((p) => !['Paid', 'Sample'].includes(p.PaymentStatus)) && !rows('BankDetails').some((b) => b.RemittanceDate);
-  const todo = [
-    !rows('PurchaseOrder').length && 'Add the purchase order',
-    !blNo && 'Enter the BL / MAWB number',
-    !rows('BillOfEntry').some((b) => b.BOENumber) && 'File the Bill of Entry',
-    unpaid && `Payment is pending${date('CommercialInvoice', 'DueDateOfPayment') ? `, due ${date('CommercialInvoice', 'DueDateOfPayment')}` : ''}`,
-    arrived && !steps[4].date && 'Record cargo clearance',
-    steps[4].date && !steps[5].date && 'Create the GRN',
-    rows('GRNDocuments').some((g) => g.SupplierOrigInvoiceReceipt !== 'YES') && 'Collect the original supplier invoice',
-  ].filter(Boolean) as string[];
-
   const documents = TABLES.flatMap((t) => rows(t.name).flatMap((r) =>
     t.fields.filter((f) => f.type === 'f' && r[f.key]).map((f) => ({ section: t.title, label: f.label, link: String(r[f.key]) }))));
 
@@ -153,16 +182,16 @@ export default function ShipmentDetailsPage() {
   const chargeTable = (
     <section className="sd-card">
       <h2>Import Charges Breakdown
-        {tab === 'Overview'
+        {tab !== 'Charges'
           ? <button type="button" className="sd-link" onClick={() => setTab('Charges')}>View Details →</button>
           : <label className="sd-muted">₹ per USD <input type="number" min={0} step="0.01" value={typedRate || poRate || ''} onChange={(e) => setTypedRate(e.target.value)} /></label>}
       </h2>
       <table>
         <thead><tr><th>Charge Type</th><th>Amount (USD)</th><th>Amount (₹)</th></tr></thead>
-        <tbody>{charges.map(([name, v]) => <tr key={name}><td>{name}</td><td>{usd(v)}</td><td>{amount(v)}</td></tr>)}</tbody>
+        <tbody>{charges.filter(([, v], i) => tab === 'Charges' || v > 0 || i < 5).map(([name, v]) => <tr key={name}><td>{name}</td><td>{usd(v)}</td><td>{amount(v)}</td></tr>)}</tbody>
         <tfoot><tr><td>Total Charges</td><td>{usd(chargeTotal)}</td><td>{amount(chargeTotal)}</td></tr></tfoot>
       </table>
-      {!rate && <p className="sd-muted">Open the Charges tab and enter ₹ per USD to see USD amounts.</p>}
+      {!rate && <p className="sd-muted">Enter ₹ per USD on the Charges tab to see USD.</p>}
     </section>
   );
 
@@ -174,95 +203,205 @@ export default function ShipmentDetailsPage() {
   ];
   const keyDates = [
     ['PO Date', steps[0].date, '#1a73e8'], ['PI Date', steps[1].date, '#10b981'], ['CI Date', date('CommercialInvoice', 'CommercialInvoiceDate'), '#f59e0b'],
-    ['ETD', date('PurchaseOrder', 'DeliveryDateETD'), '#06b6d4'], ['ETA', date('PurchaseOrder', 'ExpectedDateETA'), '#c026d3'], ['Payment Due', date('CommercialInvoice', 'DueDateOfPayment'), '#64748b'],
+    ['ETA', date('PurchaseOrder', 'ExpectedDateETA'), '#c026d3'], ['Delivery Due', date('PurchaseOrder', 'DeliveryDateETD'), '#64748b'],
   ];
-  const history = [...steps.map((s) => [s.date, s.name]), [blDate, 'Bill of Lading'], [date('CommercialInvoice', 'CommercialInvoiceDate'), 'Commercial Invoice'], [date('BankDetails', 'RemittanceDate'), 'Remittance']]
-    .filter(([d]) => d && d !== 'Arrived')
-    .sort((a, b) => Date.parse(a[0].replace(/-/g, ' ')) - Date.parse(b[0].replace(/-/g, ' ')));
+  const history = [...steps.map((x) => [x.date, x.name]), [blDate, 'Bill of Lading Issued'], [date('CommercialInvoice', 'CommercialInvoiceDate'), 'Commercial Invoice Received'], [date('BankDetails', 'RemittanceDate'), 'Payment Remitted']]
+    .filter(([d]) => d && d !== 'Arrived' && time(d) <= Date.now())
+    .sort((a, b) => time(b[0]) - time(a[0]));
   const entry = `/shipment-register/entry?no=${encodeURIComponent(no)}`;
+
+  // PO and invoice values, kept per currency, with ₹ where a rate is known
+  const rateFor = (cur: string) => (cur === 'INR' ? 1 : num(rows('PurchaseOrder').find((p) => p.POCurrency === cur && num(p.ExchangeRate))?.ExchangeRate));
+  const money = (section: string, value: string, currency: string): [string, string] => {
+    const by = new Map<string, number>();
+    rows(section).forEach((r) => num(r[value]) && by.set(r[currency] || '?', (by.get(r[currency] || '?') ?? 0) + num(r[value])));
+    if (!by.size) return ['—', 'Not entered'];
+    const parts = Array.from(by);
+    const known = parts.every(([c]) => rateFor(c));
+    return [parts.map(([c, v]) => `${c} ${whole(v)}`).join(' + '), known ? `₹ ${whole(parts.reduce((n, [c, v]) => n + v * rateFor(c), 0))}` : '₹ rate not entered'];
+  };
+  const [poValue, poInr] = money('PurchaseOrder', 'TotalPOValue', 'POCurrency');
+  const [ciValue, ciInr] = money('CommercialInvoice', 'CommercialInvoiceValue', 'CommercialInvoiceCurrency');
+
+  const today = new Date().setHours(0, 0, 0, 0);
+  const daysTo = (d: string) => Math.round((time(d) - today) / 864e5);
+  const due = rows('CommercialInvoice').map((r) => String(r.DueDateOfPayment ?? '').slice(0, 10)).filter(Boolean).sort()[0];
+  const dueIn = due ? daysTo(day(due)) : null;
+  const dueNote = !unpaid ? 'Paid' : dueIn === null ? 'No due date' : dueIn < 0 ? `Overdue by ${-dueIn} days` : `In ${dueIn} Days`;
+  const eta = date('PurchaseOrder', 'ExpectedDateETA');
+  const delivery = steps[5].date ? 'Delivered' : status === 'Arrived' ? 'Arrived' : !eta ? 'No ETA' : daysTo(eta) < 0 ? 'Delayed' : 'On Track';
+  const duty = charges[0][1];
+  const dutyPaid = duty > 0 && rows('BillOfEntry').filter((b) => num(b.DutyValue)).every((b) => b.PaidDate);
+
+  const good = '#0f9d58';
+  const warn = '#e8720c';
+  const bad = '#d92d20';
+  const tiles = [
+    { label: 'PO Value', value: poValue, note: poInr, Ico: ShoppingCart, color: '#1a73e8' },
+    { label: 'Invoice Value', value: ciValue, note: ciInr, Ico: FileText, color: '#1a73e8' },
+    { label: 'Duty Paid', value: duty ? `₹ ${whole(duty)}` : '—', note: !duty ? 'Not entered' : dutyPaid ? 'Paid' : 'Pending', Ico: Receipt, color: '#e8720c', tone: dutyPaid ? good : warn },
+    { label: 'Total Charges', value: chargeTotal ? `₹ ${whole(chargeTotal)}` : '—', note: chargeTotal ? 'Including duty' : 'Not entered', Ico: IndianRupee, color: '#0d9488' },
+    { label: 'Payment Due', value: due ? day(due) : '—', note: dueNote, Ico: CalendarDays, color: '#e5484d', tone: !unpaid ? good : dueIn !== null && dueIn < 0 ? bad : warn },
+    { label: 'Delivery Status', value: delivery, note: eta ? `ETA ${eta}` : 'Add the ETA', Ico: Truck, color: '#1a73e8', valueTone: delivery === 'Delayed' ? bad : good },
+  ];
+
+  const alerts = [
+    unpaid && { title: dueIn === null ? 'Payment Pending' : dueIn < 0 ? `Payment Overdue by ${-dueIn} Days` : `Payment Due in ${dueIn} Days`, text: due ? day(due) : 'Due date not entered', color: bad },
+    delivery === 'Delayed' && status !== 'At Port' && status !== 'Customs Clearance' && { title: 'ETA Passed', text: `Expected ${eta}`, color: warn },
+    arrived && { title: 'Goods Arrived', text: [eta, all('Transport', 'PortOfDelivery')].filter(Boolean).join(' • '), color: '#1a73e8' },
+    steps[2].date ? { title: 'BOE Filed Successfully', text: steps[2].date, color: good } : { title: 'Bill of Entry Pending', text: 'File the BOE', color: warn },
+    !blNo && { title: 'BL Number Missing', text: 'Enter the BL / MAWB number', color: warn },
+    steps[4].date && !steps[5].date && { title: 'GRN Pending', text: `Cleared ${steps[4].date}`, color: warn },
+  ].filter(Boolean) as { title: string; text: string; color: string }[];
+
+  const completed = steps.filter((x) => x.date).length;
+  const pending = steps.filter((x, i) => !x.date && i < latest).length;
+  const upcoming = steps.length - completed - pending;
+  const percent = Math.round((completed / steps.length) * 100);
+
+  // Search by shipment number, vendor or PO number
+  const find = (text: string, exact: boolean) => {
+    const q = text.trim().toLowerCase();
+    if (!q) return;
+    const match = list.find((x) => [x.ShipmentNo, x.Supplier, x.VendorName, x.PONumbers]
+      .some((v) => (exact ? String(v ?? '').toLowerCase() === q : String(v ?? '').toLowerCase().includes(q))));
+    if (match) setNo(match.ShipmentNo);
+  };
+
+  const exportCharges = () => {
+    const csv = [['Charge Type', 'Amount (INR)'], ...charges, ['Total', chargeTotal]].map((r) => r.join(',')).join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `charges-${no.replace(/[^\w-]/g, '_')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const docRows = (items: typeof documents) => items.map((d, i) => (
+    <div key={i} className="sd-doc">
+      <span><FileText size={16} /></span>
+      <p><b>{decodeURIComponent(d.link.split('/').pop() ?? '').replace(/^[0-9a-f]{32}_/, '')}</b><small>{d.section}</small></p>
+      <button type="button" aria-label="Download" onClick={() => download(d.link)}><Download size={16} /></button>
+    </div>
+  ));
 
   return (
     <main className="sd">
       <style>{CSS}</style>
-      <header>
-        <h1>Shipment details</h1>
-        <select aria-label="Shipment" value={no} onChange={(e) => setNo(e.target.value)}>
-          {list.map((s) => <option key={s.ShipmentNo} value={s.ShipmentNo}>{s.ShipmentNo} – {s.Supplier || 'No supplier'}</option>)}
-        </select>
-      </header>
+
+      <div className="sd-hero">
+        <div className="sd-search">
+          <Search size={16} />
+          <input list="sd-list" placeholder="Search by Shipment No., Vendor, or PO Number..." aria-label="Search shipments"
+            onChange={(e) => find(e.target.value, true)} onKeyDown={(e) => e.key === 'Enter' && find(e.currentTarget.value, false)} />
+          <datalist id="sd-list">{list.map((x) => <option key={x.ShipmentNo} value={x.ShipmentNo}>{x.Supplier} {x.PONumbers}</option>)}</datalist>
+        </div>
+        <p className="sd-crumb"><Link href="/">Dashboard</Link><ChevronRight size={13} /><Link href="/shipment-register/history">Shipments</Link><ChevronRight size={13} />{no}</p>
+        <h1>Shipment Details - {no}<span className="sd-chip">{status === 'Arrived' ? 'Completed' : 'In Progress'}</span></h1>
+        <p className="sd-sub"><b>{head.Category || '—'}</b> | Div : {head.Div || '—'} | Vendor : {all('PurchaseOrder', 'VendorName') || head.Supplier || '—'}</p>
+        <ModeArt mode={mode} />
+        <div className="sd-tools">
+          <Link href={entry}><Pencil size={14} />Edit</Link>
+          <button type="button" onClick={() => window.print()}><Printer size={14} />Print</button>
+          <button type="button" title="Choose Save as PDF in the print window" onClick={() => window.print()}><Download size={14} />Download PDF</button>
+          <details>
+            <summary>Actions ▾</summary>
+            <div>
+              <Link href={entry}>Update shipment</Link>
+              <Link href={`/shipment-register/lifecycle?no=${encodeURIComponent(no)}`}>View life cycle</Link>
+              <button type="button" onClick={exportCharges}>Export charges (CSV)</button>
+              <Link href="/alerts">All alerts</Link>
+            </div>
+          </details>
+        </div>
+      </div>
+
       {error && <p role="alert">{error}</p>}
       {!data && !error && <p>{no ? 'Loading…' : 'No shipments to show yet.'}</p>}
 
       {data && (
         <>
-          <div className="sd-scene" style={{ background: `linear-gradient(${sky} 68%, ${ground} 68%)` }}>
-            <div><b>{mode ? `${mode} shipment` : 'Mode not entered'}</b><span>{all('Transport', 'PortOfDispatch') || 'Origin'} → {all('Transport', 'PortOfDelivery') || 'Destination'}</span><em>{status}</em></div>
-            <span className="sd-vehicle" style={{ color: mode === 'Air' ? '#0b2559' : ground }}><Icon size={96} strokeWidth={1.4} /></span>
+          <div className="sd-kpis">
+            {tiles.map(({ label, value, note, Ico, color, tone, valueTone }) => (
+              <div key={label} className="sd-card">
+                <span style={{ color }}><Ico size={20} /></span>
+                <p><small>{label}</small><b style={{ color: valueTone }}>{value}</b><em style={{ color: tone }}>{note}</em></p>
+              </div>
+            ))}
           </div>
 
-          <nav>{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</nav>
+          <div className="sd-main">
+            <div className="sd-card sd-left">
+              <nav>{TABS.map((t) => <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>{t}</button>)}</nav>
+              {tab === 'Overview' && (
+                <>
+                  <h2 className="sd-mark">Shipment Lifecycle</h2>
+                  <ol className="sd-steps">
+                    {steps.map((x, i) => (
+                      <li key={x.name} className={`${i === latest ? 'now' : x.date ? 'done' : ''}${i <= latest ? ' reached' : ''}`}>
+                        <span>{x.date && i !== latest ? <Check size={16} /> : <x.Icon size={16} />}</span>
+                        <b>{x.name}</b><small>{x.date || 'Pending'}</small>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="sd-split">
+                    <section className="sd-box">
+                      <h2>Shipment Information</h2>
+                      <div className="sd-info">
+                        {info.map((col, i) => <dl key={i}>{col.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>: {v || '—'}</dd></div>)}</dl>)}
+                      </div>
+                    </section>
+                    <section className="sd-box">
+                      <h2>Key Dates</h2>
+                      {keyDates.map(([k, v, c]) => <p key={k} className="sd-date"><i style={{ background: c }} />{k}<b>{v || '—'}</b></p>)}
+                    </section>
+                  </div>
+                </>
+              )}
+              {tab === 'Documents' && (documents.length ? docRows(documents) : <p className="sd-muted">No documents attached. <Link href={entry}>Upload one</Link></p>)}
+              {tab === 'Invoices' && sections('ProformaInvoice', 'CommercialInvoice')}
+              {tab === 'Charges' && chargeTable}
+              {tab === 'Payments' && sections('PaymentBank', 'BankDetails', 'LetterOfCredit')}
+              {tab === 'History' && history.map(([d, name]) => <p key={name} className="sd-date"><i style={{ background: '#1a73e8' }} />{name}<b>{d}</b></p>)}
+            </div>
 
-          {tab === 'Overview' && (
-            <>
+            <aside>
               <section className="sd-card">
-                <h2>Shipment Lifecycle</h2>
-                <ol className="sd-steps">
-                  {steps.map((s, i) => (
-                    <li key={s.name} className={i === latest ? 'now' : s.date ? 'done' : ''}>
-                      <span>{s.date && i !== latest ? <Check size={20} /> : <s.Icon size={20} />}</span>
-                      <b>{s.name}</b><small>{s.date || 'Pending'}</small>
-                    </li>
-                  ))}
-                </ol>
+                <h2>Alerts &amp; Notifications<Link href="/alerts">View All →</Link></h2>
+                {alerts.slice(0, 4).map((a) => (
+                  <Link key={a.title} href={entry} className="sd-alert" style={{ color: a.color }}>
+                    <i /><span><b>{a.title}</b><small>{a.text}</small></span>
+                  </Link>
+                ))}
               </section>
-              <div className="sd-grid">
-                <section className="sd-card wide">
-                  <h2>Shipment Information</h2>
-                  <div className="sd-info">
-                    {info.map((col, i) => <dl key={i}>{col.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v || '—'}</dd></div>)}</dl>)}
-                  </div>
-                </section>
-                <section className="sd-card">
-                  <h2>Key Dates</h2>
-                  {keyDates.map(([k, v, c]) => <p key={k} className="sd-date"><i style={{ background: c }} />{k}<b>{v || '—'}</b></p>)}
-                </section>
-              </div>
-              <div className="sd-grid">
-                <div className="wide">{chargeTable}</div>
-                <section className="sd-card">
-                  <h2>Important Actions</h2>
-                  {todo.length
-                    ? todo.map((t) => <Link key={t} href={entry} className="sd-todo">{t}<span>→</span></Link>)
-                    : <p className="sd-muted">Nothing pending.</p>}
-                  <div className="sd-actions">
-                    <Link href={entry}><Pencil size={15} />Update</Link>
-                    <Link href={`/shipment-register/lifecycle?no=${encodeURIComponent(no)}`}><RefreshCw size={15} />Life cycle</Link>
-                    <button type="button" onClick={() => setTab('Documents')}><Download size={15} />Documents</button>
-                    <button type="button" onClick={() => window.print()}><Printer size={15} />Print</button>
-                  </div>
-                </section>
-              </div>
-            </>
-          )}
-          {tab === 'Documents' && (
+              <section className="sd-card sd-grow">
+                <h2>Shipment Progress</h2>
+                <div className="sd-progress">
+                  <div style={{ background: `conic-gradient(#10b981 ${percent}%, var(--border,#dde3f0) 0)` }}><p><b>{percent}%</b><small>Completed</small></p></div>
+                  <ul>
+                    <li><i style={{ background: '#10b981' }} />Completed<b>{completed}</b></li>
+                    <li><i style={{ background: '#1a73e8' }} />Pending<b>{pending}</b></li>
+                    <li><i style={{ background: '#c5cde0' }} />Upcoming<b>{upcoming}</b></li>
+                  </ul>
+                </div>
+              </section>
+            </aside>
+          </div>
+
+          <div className="sd-bottom">
+            {tab !== 'Charges' && chargeTable}
             <section className="sd-card">
-              <h2>Documents</h2>
-              {!documents.length && <p className="sd-muted">No documents attached. <Link href={entry}>Upload from the entry page</Link></p>}
-              {documents.map((d, i) => (
-                <button key={i} type="button" className="sd-todo" onClick={() => download(d.link)}>{d.section}: {d.label}<Download size={16} /></button>
-              ))}
+              <h2>Recent Activities</h2>
+              <ol className="sd-timeline">{history.slice(0, 4).map(([d, name]) => <li key={name}><small>{d}</small><b>{name}</b></li>)}</ol>
+              {!history.length && <p className="sd-muted">No activity yet.</p>}
             </section>
-          )}
-          {tab === 'Invoices' && sections('ProformaInvoice', 'CommercialInvoice')}
-          {tab === 'Charges' && chargeTable}
-          {tab === 'Payments' && sections('PaymentBank', 'BankDetails', 'LetterOfCredit')}
-          {tab === 'History' && (
             <section className="sd-card">
-              <h2>History</h2>
-              {history.map(([d, name]) => <p key={name} className="sd-date"><i style={{ background: '#1a73e8' }} />{name}<b>{d}</b></p>)}
-              {!history.length && <p className="sd-muted">No dated events yet.</p>}
+              <h2>Related Documents<button type="button" className="sd-link" onClick={() => setTab('Documents')}>View All →</button></h2>
+              {docRows(documents.slice(0, 4))}
+              {!documents.length && <p className="sd-muted">No documents attached. <Link href={entry}>Upload one</Link></p>}
             </section>
-          )}
+          </div>
         </>
       )}
     </main>
@@ -270,49 +409,85 @@ export default function ShipmentDetailsPage() {
 }
 
 const CSS = `
-.sd{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;color:var(--text-primary,#14213d)}
-.sd header,.sd h2{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
-.sd h1{margin:0;font-size:20px}
-.sd h2{margin:0 0 12px;font-size:16px}
+.sd{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--text-primary,#14213d)}
+.sd h1,.sd h2,.sd p,.sd dl,.sd ol,.sd ul,.sd dd{margin:0;padding:0;list-style:none}
+.sd a{text-decoration:none;color:inherit}
 .sd button{font:inherit;color:inherit;cursor:pointer}
-.sd select,.sd input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid var(--border,#d5dbe8)!important;background:var(--bg-card,#fff)!important;color:var(--text-primary,#14213d)!important;max-width:100%}
-.sd input{width:100px}
-.sd-scene{position:relative;height:170px;border-radius:14px;overflow:hidden;color:#0b2559}
-.sd-scene div{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:18px 22px}
-.sd-scene b{font-size:24px}
-.sd-scene em{font-style:normal;font-weight:700;font-size:12px;padding:3px 12px;border-radius:999px;background:#fff}
-.sd-vehicle{position:absolute;right:8%;bottom:40px;display:flex;padding:8px 14px;border-radius:20px;background:rgba(255,255,255,.9);animation:sd-bob 2.4s ease-in-out infinite}
-@keyframes sd-bob{50%{transform:translateY(-8px)}}
-@media(prefers-reduced-motion:reduce){.sd-vehicle{animation:none}}
-.sd nav{display:flex;flex-wrap:wrap;gap:8px}
-.sd nav button{padding:8px 18px;border-radius:9px;font-weight:700;border:1px solid var(--border,#d5dbe8);background:var(--bg-card,#fff)}
-.sd nav button[aria-pressed=true]{background:#1a73e8;border-color:#1a73e8;color:#fff}
-.sd-card{min-width:0;padding:14px 18px;border-radius:12px;border:1px solid var(--border,#d5dbe8);background:var(--bg-card,#fff)}
-.sd-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:stretch}
-.sd-grid>div.wide>section{height:100%;box-sizing:border-box}
-.sd-steps{display:grid;grid-template-columns:repeat(6,1fr);list-style:none;margin:0;padding:0;text-align:center}
-.sd-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:13px}
-.sd-steps li:not(:first-child)::before{content:'';position:absolute;top:19px;right:50%;width:100%;height:3px;background:var(--border,#d5dbe8)}
-.sd-steps li.done::before,.sd-steps li.now::before{background:#10b981}
-.sd-steps span{position:relative;display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--bg-secondary,#e4e9f2)}
+.sd input{font:inherit;background:var(--bg-card,#fff)!important;color:var(--text-primary,#14213d)!important}
+.sd small,.sd-muted,.sd dt{color:var(--text-secondary,#5b6785);font-size:12px}
+.sd-card{min-width:0;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid var(--border,#dbe3f4);background:var(--bg-card,#fff);box-shadow:0 2px 8px rgba(21,101,224,.06)}
+.sd h2{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px;font-size:14px;font-weight:700}
+.sd h2 a,.sd .sd-link{border:0;background:none;color:#1565e0;font-size:12px;font-weight:700}
+.sd-hero{position:relative;display:flex;flex-direction:column;gap:4px;padding:2px 0}
+.sd-search{display:flex;align-items:center;gap:8px;width:min(440px,100%);padding:0 14px;border-radius:999px;border:1px solid var(--border,#dbe3f4);background:var(--bg-card,#fff)}
+.sd-search input{flex:1;min-width:0;height:34px;border:0;outline:0}
+.sd-search:focus-within{border-color:#1a73e8}
+.sd-crumb{display:flex;align-items:center;gap:5px;margin-top:6px!important;font-size:12px;color:var(--text-secondary,#5b6785)}
+.sd h1{display:flex;align-items:center;flex-wrap:wrap;gap:12px;font-size:21px;font-weight:800}
+.sd-chip{padding:2px 12px;border-radius:999px;font-size:12px;color:#0f7a45;background:#dcf7e8}
+.sd-art{position:absolute;right:0;top:-6px;width:240px;height:90px;pointer-events:none}
+.sd-tools{position:absolute;right:0;bottom:0;display:flex;gap:6px}
+.sd-tools>a,.sd-tools>button,.sd summary{display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:7px;border:1px solid var(--border,#dbe3f4);background:var(--bg-card,#fff);font-weight:700;font-size:12px;cursor:pointer;list-style:none}
+.sd details{position:relative}
+.sd summary{background:#1a73e8;border-color:#1a73e8;color:#fff}
+.sd details>div{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;width:190px;padding:5px;border-radius:9px;border:1px solid var(--border,#dbe3f4);background:var(--bg-card,#fff);box-shadow:0 8px 24px rgba(10,30,80,.18)}
+.sd details>div>*{padding:8px 10px;border:0;background:none;text-align:left;border-radius:6px}
+.sd details>div>*:hover{background:var(--bg-secondary,#eef4ff)}
+.sd-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.sd-kpis>div{display:flex;gap:10px;align-items:flex-start;padding:10px}
+.sd-kpis>div>span{display:flex;flex:none;padding:8px;border-radius:50%;background:color-mix(in srgb,currentColor 12%,transparent)}
+.sd-kpis p{display:flex;flex-direction:column;min-width:0}
+.sd-kpis b{font-size:15px;overflow-wrap:anywhere}
+.sd-kpis em{font-style:normal;font-size:12px;font-weight:600}
+.sd-main{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px}
+.sd-main aside{display:flex;flex-direction:column;gap:10px;min-width:0}
+.sd-grow{flex:1}
+.sd nav{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border,#e3e9f6)}
+.sd nav button{padding:6px 16px;border:0;border-radius:7px;background:var(--bg-secondary,#f1f5fd);font-weight:700;font-size:12px}
+.sd nav button[aria-pressed=true]{background:#1a73e8;color:#fff}
+.sd h2.sd-mark{justify-content:flex-start;border-left:4px solid #1a73e8;padding-left:8px}
+.sd-steps{display:grid;grid-template-columns:repeat(6,1fr);text-align:center}
+.sd ol.sd-steps{margin-bottom:12px}
+.sd-steps li{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px}
+.sd-steps li:not(:first-child)::before{content:'';position:absolute;top:15px;right:50%;width:100%;height:3px;background:var(--border,#d5dbe8)}
+.sd-steps li.reached::before{background:#10b981}
+.sd-steps span{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;background:var(--bg-secondary,#e4e9f2)}
 .sd-steps .done span{background:#10b981;color:#fff}
-.sd-steps .now span{background:#1a73e8;color:#fff;box-shadow:0 0 0 5px rgba(26,115,232,.25)}
-.sd small,.sd-muted,.sd dt{color:var(--text-secondary,#667085)}
-.sd-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:0 28px}
-.sd dl{margin:0 0 10px}
-.sd dl>div{display:grid;grid-template-columns:140px 1fr;gap:8px;padding:4px 0;font-size:13px}
-.sd dd{margin:0;font-weight:600;overflow-wrap:anywhere}
-.sd-date{display:flex;align-items:center;gap:10px;margin:0;padding:8px 0;border-bottom:1px solid var(--border,#e3e8f2);font-size:13px}
-.sd-date i{width:10px;height:10px;border-radius:50%}
-.sd-date b{margin-left:auto}
-.sd table{width:100%;border-collapse:collapse;font-size:13px}
-.sd th,.sd td{padding:7px 10px;text-align:right;border:1px solid var(--border,#e3e8f2)}
+.sd-steps .now span{background:#1a73e8;color:#fff;box-shadow:0 0 0 4px rgba(26,115,232,.25)}
+.sd-split{display:grid;grid-template-columns:minmax(0,2fr) minmax(190px,1fr);gap:10px}
+.sd-box{min-width:0;padding:10px 12px;border:1px solid var(--border,#e3e9f6);border-radius:9px}
+.sd-info{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:0 16px}
+.sd dl>div{display:grid;grid-template-columns:112px 1fr;gap:6px;padding:2px 0}
+.sd dd{font-size:12px;font-weight:600;overflow-wrap:anywhere}
+.sd-date{display:flex;align-items:center;gap:8px;padding:7px 0!important;border-bottom:1px solid var(--border,#e9eef8);font-size:12px}
+.sd-date i,.sd-progress li i{width:9px;height:9px;border-radius:50%;flex:none}
+.sd-date b,.sd-progress li b{margin-left:auto}
+.sd .sd-alert{display:flex;gap:9px;padding:8px;border-radius:8px;margin-bottom:4px}
+.sd .sd-alert:first-of-type{background:color-mix(in srgb,currentColor 8%,transparent)}
+.sd-alert i{flex:none;width:10px;height:10px;margin-top:4px;border-radius:50%;background:currentColor}
+.sd-alert span{display:flex;flex-direction:column}
+.sd-progress{display:flex;align-items:center;gap:12px}
+.sd-progress>div{flex:none;display:flex;align-items:center;justify-content:center;width:108px;height:108px;border-radius:50%}
+.sd-progress p{display:flex;flex-direction:column;align-items:center;justify-content:center;width:80px;height:80px;border-radius:50%;background:var(--bg-card,#fff)}
+.sd-progress p b{font-size:22px}
+.sd-progress ul{flex:1;font-size:12px}
+.sd-progress li{display:flex;align-items:center;gap:6px;padding:4px 0}
+.sd-bottom{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:10px}
+.sd table{width:100%;border-collapse:collapse;font-size:12px}
+.sd th,.sd td{padding:4px 8px;text-align:right;border:1px solid var(--border,#e3e8f2)}
 .sd th:first-child,.sd td:first-child{text-align:left}
 .sd thead,.sd tfoot{font-weight:700;background:var(--bg-secondary,#eaf1fd)}
-.sd tfoot td{color:var(--accent-blue,#1565e0)}
-.sd .sd-link{border:0;background:none;color:var(--accent-blue,#1565e0);font-weight:700}
-.sd .sd-todo{display:flex;justify-content:space-between;align-items:center;width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px 12px;border:0;border-left:4px solid #f59e0b;border-radius:8px;background:var(--bg-secondary,#f3f6fb);color:inherit;text-decoration:none;text-align:left;font-size:13px;font-weight:600}
-.sd-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
-.sd-actions a,.sd .sd-actions button{display:flex;justify-content:center;align-items:center;gap:6px;padding:9px;border:0;border-radius:8px;background:#0365ce;color:#fff;font-weight:700;font-size:13px;text-decoration:none}
-@media(max-width:900px){.sd-grid{grid-template-columns:1fr}.sd-steps{grid-template-columns:repeat(3,1fr);gap:14px 0}.sd-steps li::before{display:none}}
+.sd tfoot td{color:#1565e0}
+.sd h2 input{width:90px;padding:3px 8px;border-radius:6px;border:1px solid var(--border,#d5dbe8)}
+.sd ol.sd-timeline li{position:relative;display:flex;flex-direction:column;padding:0 0 10px 22px}
+.sd-timeline li::before{content:'';position:absolute;left:0;top:3px;width:10px;height:10px;border-radius:50%;background:#1a73e8}
+.sd-timeline li:not(:last-child)::after{content:'';position:absolute;left:4px;top:15px;bottom:0;width:2px;background:var(--border,#d5dbe8)}
+.sd-doc{display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid var(--border,#e9eef8)}
+.sd-doc>span{display:flex;padding:6px;border-radius:7px;color:#d92d20;background:rgba(217,45,32,.1)}
+.sd .sd-doc p{display:flex;flex-direction:column;flex:1;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.sd-doc button{border:0;background:none;color:#1565e0}
+.sd .sd-card .sd-card{box-shadow:none}
+@media(max-width:1150px){.sd-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.sd-main{grid-template-columns:1fr}.sd-art{display:none}.sd-tools{position:static;flex-wrap:wrap}}
+@media(max-width:700px){.sd-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-split{grid-template-columns:1fr}.sd-steps{grid-template-columns:repeat(3,1fr);gap:12px 0}.sd-steps li::before{display:none}}
+@media print{body *{visibility:hidden}.sd,.sd *{visibility:visible}.sd{position:absolute;left:0;top:0}.sd-tools,.sd-search,.sd nav{display:none}}
 `;
