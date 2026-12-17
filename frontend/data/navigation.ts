@@ -2,12 +2,32 @@
 
 import type { LucideIcon } from 'lucide-react';
 import {
-  LayoutDashboard, Users, FilePlus, History, Database,
+  LayoutDashboard,
+  FilePlus2,
+  History,
+  Database,
+  BellRing,
+  GitBranch,
+  UserCheck,
+  // Optional Master Data child icons
+  Building2,
+  Store,
+  CreditCard,
+  FileText,
+  Coins,
+  Anchor,
+  Globe,
+  Truck,
+  Ship,
+  Briefcase,
+  Factory,
+  Package,
 } from 'lucide-react';
 
 export interface NavChild {
   label: string;
   href: string;
+  icon?: LucideIcon;
 }
 
 export interface NavItem {
@@ -35,33 +55,45 @@ export const navSections: NavSection[] = [
   {
     title: 'Supply Chain',
     items: [
-      { label: 'New Entry', href: '/shipment-register/entry', icon: FilePlus },
+      { label: 'New Entry', href: '/shipment-register/entry', icon: FilePlus2 },
       { label: 'History', href: '/shipment-register/history', icon: History },
       {
         label: 'Master Data',
         icon: Database,
         children: [
-          { label: 'Divisions', href: '/masters/divisions' },
-          { label: 'Vendors', href: '/masters/vendors' },
-          { label: 'Payment Terms', href: '/masters/payment-terms' },
-          { label: 'Inco Terms', href: '/masters/inco-terms' },
-          { label: 'Currencies', href: '/masters/currencies' },
-          { label: 'Ports', href: '/masters/ports' },
-          { label: 'Countries', href: '/masters/countries' },
-          { label: 'Freight Forwarders', href: '/masters/freight-forwarders' },
-          { label: 'Vessels / Flights', href: '/masters/vessels' },
-          { label: 'CHA Agents', href: '/masters/cha-agents' },
-          { label: 'Suppliers', href: '/masters/suppliers' },
-          { label: 'Materials', href: '/masters/materials' },
+          { label: 'Divisions', href: '/masters/divisions', icon: Building2 },
+          { label: 'Vendors', href: '/masters/vendors', icon: Store },
+          { label: 'Payment Terms', href: '/masters/payment-terms', icon: CreditCard },
+          { label: 'Inco Terms', href: '/masters/inco-terms', icon: FileText },
+          { label: 'Currencies', href: '/masters/currencies', icon: Coins },
+          { label: 'Ports', href: '/masters/ports', icon: Anchor },
+          { label: 'Countries', href: '/masters/countries', icon: Globe },
+          { label: 'Freight Forwarders', href: '/masters/freight-forwarders', icon: Truck },
+          { label: 'Vessels / Flights', href: '/masters/vessels', icon: Ship },
+          { label: 'CHA Agents', href: '/masters/cha-agents', icon: Briefcase },
+          { label: 'Suppliers', href: '/masters/suppliers', icon: Factory },
+          { label: 'Materials', href: '/masters/materials', icon: Package },
         ],
       },
+    ],
+  },
+  {
+    title: 'Alerts & Notifications',
+    items: [
+      { label: 'Alerts', href: '/alerts', icon: BellRing },
+    ],
+  },
+  {
+    title: 'Lifecycle Management',
+    items: [
+      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
     ],
   },
   {
     title: 'Administration',
     adminOnly: true,
     items: [
-      { label: 'User Approvals', href: '/admin/users', icon: Users },
+      { label: 'User Approvals', href: '/admin/users', icon: UserCheck },
     ],
   },
 ];
