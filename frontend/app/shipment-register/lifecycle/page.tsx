@@ -267,15 +267,15 @@ const CSS = `
 .lc-node.unused span{border-style:dashed}
 .lc-node:hover span,.lc-node:focus-visible span{transform:scale(1.1);box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 22%,transparent)}
 .lc-node.next span{box-shadow:0 0 0 5px color-mix(in srgb,#1565e0 30%,transparent)}
-.lc-node em{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--c);color:#fff;font-size:11px;font-weight:700;line-height:18px;font-style:normal}
-.lc-node b{font-size:12px;line-height:1.15;text-align:center}
+.lc-node em{position:absolute;top:-5px;right:-5px;width:18px;height:18px;border-radius:50%;background:var(--c);color:#fff;font-size:var(--font-size-micro);font-weight:700;line-height:18px;font-style:normal}
+.lc-node b{font-size:var(--font-size-micro);line-height:1.15;text-align:center}
 .lc-center{position:absolute;inset:22%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
 .lc-donut{width:112px;height:112px;border-radius:50%;display:flex;align-items:center;justify-content:center;margin-bottom:4px}
 .lc-donut>div{width:88px;height:88px;border-radius:50%;background:var(--bg-card,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center}
-.lc-donut b{font-size:32px;line-height:1}
+.lc-donut b{font-size:var(--font-size-display-large);line-height:1}
 .lc small{color:var(--text-secondary,#667085)}
 .lc .lc-center button{margin-top:6px;padding:6px 14px;border:0;border-radius:999px;background:#0365ce;color:#fff;font-weight:700}
-.lc-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:13px}
+.lc-legend{display:flex;justify-content:center;flex-wrap:wrap;gap:18px;margin-top:10px;font-size:var(--font-size-tiny)}
 .lc-legend span{display:flex;align-items:center;gap:6px}
 .lc-legend i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .lc dialog{position:fixed;inset:0;margin:auto;width:min(860px,94vw);height:fit-content;max-height:88vh;padding:0;border:0;border-radius:22px;overflow:hidden;background:var(--bg-card,#fff);color:var(--text-primary,#14213d);box-shadow:0 30px 80px rgba(4,12,32,.45)}
@@ -287,24 +287,24 @@ const CSS = `
 .lc-head{position:relative;display:flex;align-items:center;gap:18px;padding:26px 68px 22px 24px;color:#fff;background:linear-gradient(120deg,color-mix(in srgb,var(--c) 55%,#000),color-mix(in srgb,var(--c) 88%,#000))}
 .lc-headicon{display:flex;flex:none;padding:17px;border-radius:50%;background:rgba(255,255,255,.18);box-shadow:0 0 0 7px rgba(255,255,255,.09)}
 .lc-title{flex:1;min-width:0}
-.lc-head h2{margin:0;font-size:23px;color:#fff}
+.lc-head h2{margin:0;font-size:var(--font-size-display);color:#fff}
 .lc-title p{margin:2px 0 10px;opacity:.9}
-.lc-title span{display:inline-block;margin:0 6px 4px 0;padding:3px 12px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,255,255,.2)}
+.lc-title span{display:inline-block;margin:0 6px 4px 0;padding:3px 12px;border-radius:999px;font-size:var(--font-size-micro);font-weight:700;background:rgba(255,255,255,.2)}
 .lc-ring{flex:none;width:80px;height:80px;border-radius:50%;display:flex;align-items:center;justify-content:center;position:relative}
 .lc-ring::before{content:'';position:absolute;inset:8px;border-radius:50%;background:color-mix(in srgb,var(--c) 70%,#000)}
-.lc-ring b{position:relative;font-size:18px}
+.lc-ring b{position:relative;font-size:var(--font-size-nav-section)}
 .lc .lc-close{position:absolute;top:14px;right:14px;display:flex;padding:7px;border:0;border-radius:50%;color:#fff;background:rgba(255,255,255,.2)}
 .lc .lc-close:hover{background:rgba(255,255,255,.35)}
 .lc-body{overflow-y:auto;padding:20px 24px}
 .lc-record+.lc-record{margin-top:20px}
-.lc h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:14px}
-.lc h3 i{width:24px;height:24px;border-radius:50%;background:#0365ce;color:#fff;font-style:normal;font-size:12px;line-height:24px;text-align:center}
+.lc h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:var(--font-size-compact)}
+.lc h3 i{width:24px;height:24px;border-radius:50%;background:#0365ce;color:#fff;font-style:normal;font-size:var(--font-size-micro);line-height:24px;text-align:center}
 .lc dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:0}
 .lc dl>div{padding:10px 14px;border-radius:12px;background:var(--bg-secondary,#f1f4fa);border-left:4px solid #0f9d58}
 .lc dl>div.empty{background:none;border:1px dashed var(--border,#c5cde0);border-left:4px solid #f0a020}
-.lc dt{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text-secondary,#667085)}
-.lc dd{margin:4px 0 0;font-size:16px;font-weight:700;overflow-wrap:anywhere}
-.lc .empty dd{font-size:14px;font-weight:400;color:var(--text-secondary,#8a94a8)}
+.lc dt{display:flex;align-items:center;gap:6px;font-size:var(--font-size-micro);color:var(--text-secondary,#667085)}
+.lc dd{margin:4px 0 0;font-size:var(--font-size-body);font-weight:700;overflow-wrap:anywhere}
+.lc .empty dd{font-size:var(--font-size-compact);font-weight:400;color:var(--text-secondary,#8a94a8)}
 .lc-blank{display:flex;flex-direction:column;align-items:center;gap:8px;padding:30px;text-align:center;color:var(--text-secondary,#667085)}
 @media(max-width:560px){.lc-ring,.lc-headicon{display:none}}
 .lc footer{display:flex;justify-content:flex-end;padding:12px 20px;border-top:1px solid var(--border,#d5dbe8)}

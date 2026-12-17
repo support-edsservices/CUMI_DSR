@@ -218,7 +218,7 @@ function FullscreenChartModal({
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             <Maximize2 size={18} color={ACCENT.blue} />
-            <h3 style={{ margin: 0, fontSize: '1.3rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--font-size-body-large)', fontWeight: 800, color: 'var(--text-primary)' }}>
               {title} (Full Screen View)
             </h3>
           </div>
@@ -557,7 +557,7 @@ function ShipmentListModal({
         {/* Modal Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.5rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--font-size-metric)', fontWeight: 800, color: 'var(--text-primary)' }}>
               {title}
             </h3>
             <span style={{

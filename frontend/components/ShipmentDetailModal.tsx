@@ -64,7 +64,7 @@ export default function ShipmentDetailModal({ shipment, onClose }: ShipmentDetai
         {/* Modal Header */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h3 style={{ margin: 0, fontSize: 'var(--font-size-metric)', fontWeight: 800, color: 'var(--text-primary)' }}>
               Shipment Details
             </h3>
             <span style={{ fontSize: 'var(--font-size-body-small)', color: 'var(--text-muted)', marginTop: '0.25rem', display: 'block' }}>

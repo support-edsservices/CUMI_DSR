@@ -164,7 +164,7 @@ export default function AdminUsersPage() {
           <h2 style={{ fontSize: 'var(--font-size-section-heading)', fontWeight: 800, color: 'var(--text-primary)' }}>
             User Access Approvals
           </h2>
-          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 2 }}>
+          <p style={{ fontSize: 'var(--font-size-body-small)', color: 'var(--text-muted)', marginTop: 2 }}>
             Manage user authorization, approve waiting list requests, and regulate role access.
           </p>
         </div>
@@ -180,7 +180,7 @@ export default function AdminUsersPage() {
             background: 'var(--bg-secondary)',
             border: '1px solid var(--border)',
             color: 'var(--text-primary)',
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-tiny)',
             fontWeight: 600,
             cursor: 'pointer',
           }}
@@ -201,7 +201,7 @@ export default function AdminUsersPage() {
           background: notification.type === 'success' ? '#10b98115' : '#ef444415',
           border: `1px solid ${notification.type === 'success' ? '#10b98140' : '#ef444440'}`,
           color: notification.type === 'success' ? '#10b981' : '#ef4444',
-          fontSize: '0.85rem',
+          fontSize: 'var(--font-size-body-small)',
           fontWeight: 600,
         }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -210,7 +210,7 @@ export default function AdminUsersPage() {
           </div>
           <button
             onClick={() => setNotification(null)}
-            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: '1rem' }}
+            style={{ background: 'none', border: 'none', color: 'inherit', cursor: 'pointer', fontSize: 'var(--font-size-body)' }}
           >
             ×
           </button>
@@ -222,37 +222,37 @@ export default function AdminUsersPage() {
         {/* Total Users */}
         <div className="stat-card" style={{ background: 'var(--bg-card)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Total Registered</span>
+            <span style={{ fontSize: 'var(--font-size-tiny)', color: 'var(--text-muted)', fontWeight: 600 }}>Total Registered</span>
             <Users size={18} color="#3b82f6" />
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: 'var(--font-size-section-heading)', fontWeight: 800, color: 'var(--text-primary)', marginTop: '0.35rem' }}>
             {stats.total}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>All accounts in database</div>
+          <div style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', marginTop: '0.2rem' }}>All accounts in database</div>
         </div>
 
         {/* Granted Access */}
         <div className="stat-card" style={{ background: 'var(--bg-card)', borderLeft: '3px solid #10b981' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Granted Access</span>
+            <span style={{ fontSize: 'var(--font-size-tiny)', color: 'var(--text-muted)', fontWeight: 600 }}>Granted Access</span>
             <UserCheck size={18} color="#10b981" />
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#10b981', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: 'var(--font-size-section-heading)', fontWeight: 800, color: '#10b981', marginTop: '0.35rem' }}>
             {stats.granted}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Allowed to log in</div>
+          <div style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Allowed to log in</div>
         </div>
 
         {/* Pending Approvals */}
         <div className="stat-card" style={{ background: 'var(--bg-card)', borderLeft: '3px solid #f59e0b' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 600 }}>Waiting List</span>
+            <span style={{ fontSize: 'var(--font-size-tiny)', color: 'var(--text-muted)', fontWeight: 600 }}>Waiting List</span>
             <Clock size={18} color="#f59e0b" />
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 800, color: '#f59e0b', marginTop: '0.35rem' }}>
+          <div style={{ fontSize: 'var(--font-size-section-heading)', fontWeight: 800, color: '#f59e0b', marginTop: '0.35rem' }}>
             {stats.pending}
           </div>
-          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Requires your approval</div>
+          <div style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)', marginTop: '0.2rem' }}>Requires your approval</div>
         </div>
       </div>
 
@@ -268,7 +268,7 @@ export default function AdminUsersPage() {
                 style={{
                   padding: '0.35rem 0.85rem',
                   borderRadius: 6,
-                  fontSize: '0.82rem',
+                  fontSize: 'var(--font-size-tiny)',
                   fontWeight: 600,
                   border: '1px solid var(--border)',
                   cursor: 'pointer',
@@ -309,7 +309,7 @@ export default function AdminUsersPage() {
                 border: 'none',
                 outline: 'none',
                 color: 'var(--text-primary)',
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-tiny)',
               }}
             />
           </div>
@@ -319,7 +319,7 @@ export default function AdminUsersPage() {
       {/* Users Table */}
       <div className="card" style={{ padding: '0', overflow: 'hidden' }}>
         <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.86rem' }}>
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-body-compact)' }}>
             <thead>
               <tr style={{ background: 'var(--bg-secondary)', borderBottom: '1px solid var(--border)' }}>
                 {['User Name', 'Phone Number', 'Email', 'Role', 'Access Status', 'Actions'].map((h) => (
@@ -329,7 +329,7 @@ export default function AdminUsersPage() {
                       padding: '0.75rem 1rem',
                       textAlign: 'left',
                       fontWeight: 700,
-                      fontSize: '0.75rem',
+                      fontSize: 'var(--font-size-micro)',
                       letterSpacing: '0.05em',
                       textTransform: 'uppercase',
                       color: 'var(--text-muted)',
@@ -410,7 +410,7 @@ export default function AdminUsersPage() {
                           <span>{u.user_name}</span>
                           {isCurrentLoggedIn && (
                             <span style={{
-                              fontSize: '0.68rem',
+                              fontSize: 'var(--font-size-micro)',
                               padding: '1px 6px',
                               borderRadius: 4,
                               background: '#3b82f620',
@@ -424,7 +424,7 @@ export default function AdminUsersPage() {
                       </td>
 
                       {/* Phone */}
-                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                      <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
                         {u.phone_number}
                       </td>
 
@@ -445,7 +445,7 @@ export default function AdminUsersPage() {
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
-                            fontSize: '0.75rem',
+                            fontSize: 'var(--font-size-micro)',
                             fontWeight: 700,
                             padding: '3px 8px',
                             borderRadius: 12,
@@ -459,7 +459,7 @@ export default function AdminUsersPage() {
                             display: 'inline-flex',
                             alignItems: 'center',
                             gap: 4,
-                            fontSize: '0.75rem',
+                            fontSize: 'var(--font-size-micro)',
                             fontWeight: 700,
                             padding: '3px 8px',
                             borderRadius: 12,
@@ -482,7 +482,7 @@ export default function AdminUsersPage() {
                             style={{
                               padding: '0.35rem 0.65rem',
                               borderRadius: 6,
-                              fontSize: '0.76rem',
+                              fontSize: 'var(--font-size-micro)',
                               fontWeight: 700,
                               border: 'none',
                               cursor: isActionBusy || !canToggleGrant ? 'not-allowed' : 'pointer',
@@ -565,7 +565,7 @@ function RoleBadge({ role }: { role: string }) {
 
   return (
     <span style={{
-      fontSize: '0.72rem',
+      fontSize: 'var(--font-size-micro)',
       fontWeight: 800,
       textTransform: 'uppercase',
       letterSpacing: '0.04em',

@@ -142,8 +142,8 @@ export default function AnalyticsPage() {
           <ResponsiveContainer width="100%" height={300}>
             <BarChart data={trend} barGap={2}>
               <CartesianGrid vertical={false} stroke="var(--border,#e3e8f2)" />
-              <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize={12} />
-              <YAxis tickFormatter={short} axisLine={false} tickLine={false} width={60} fontSize={12} />
+              <XAxis dataKey="name" axisLine={false} tickLine={false} fontSize="var(--font-size-chart-label)" />
+              <YAxis tickFormatter={short} axisLine={false} tickLine={false} width={60} fontSize="var(--font-size-chart-label)" />
               <Tooltip formatter={(v: any) => full(Number(v))} />
               <Legend iconType="circle" />
               <Bar dataKey="Alumina" fill="#1a73e8" radius={[4, 4, 0, 0]} maxBarSize={18} />
@@ -183,22 +183,22 @@ export default function AnalyticsPage() {
 const CSS = `
 .ra{width:100%;box-sizing:border-box;padding:16px;border-radius:18px;border:1px solid var(--border,#d5e2f8);background:var(--bg-card,#fff);color:var(--text-primary,#14213d);box-shadow:0 6px 24px rgba(21,101,224,.1)}
 .ra header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px}
-.ra h1{margin:0;padding:8px 18px;border-radius:10px;background:#0b2559;color:#fff;font-size:20px}
+.ra h1{margin:0;padding:8px 18px;border-radius:10px;background:#0b2559;color:#fff;font-size:var(--font-size-metric)}
 .ra select{font:inherit;font-weight:700;padding:8px 12px;border-radius:9px;border:1px solid var(--border,#d5dbe8)!important;background:var(--bg-card,#fff)!important;color:var(--text-primary,#14213d)!important}
 .ra-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:12px}
 .ra-kpi,.ra section{border:1px solid var(--border,#dfe7f5);border-radius:14px;background:var(--bg-card,#fff);box-shadow:0 2px 10px rgba(21,101,224,.07)}
 .ra-kpi{display:flex;flex-direction:column;gap:6px;padding:14px 18px}
 .ra-kpi span{display:flex;justify-content:space-between;font-weight:600}
-.ra-kpi b{font-size:32px}
+.ra-kpi b{font-size:var(--font-size-display-large)}
 .ra-kpi small{display:flex;align-items:center;gap:3px;font-weight:700;color:var(--text-secondary,#667085)}
 .ra-kpi small.up{color:#0f9d58}.ra-kpi small.down{color:#d92d20}
 .ra-charts{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
 .ra section{padding:14px 18px;min-width:0}
-.ra h2{margin:0 0 12px;font-size:16px}
+.ra h2{margin:0 0 12px;font-size:var(--font-size-body)}
 .ra-donut{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
 .ra-donut>div{position:relative;flex:1 1 230px;min-width:0}
 .ra-donut p{position:absolute;inset:0;margin:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
-.ra-donut p b{font-size:32px}
+.ra-donut p b{font-size:var(--font-size-display-large)}
 .ra-donut ul{flex:1 1 150px;list-style:none;margin:0;padding:0}
 .ra-donut li{display:flex;align-items:center;gap:8px;padding:7px 0}
 .ra-donut li i{width:12px;height:12px;border-radius:50%}

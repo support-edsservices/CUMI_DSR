@@ -292,7 +292,7 @@ const CSS = `
   margin-bottom: 14px;
 }
 .sh-header h1 {
-  font-size: 1.35rem;
+  font-size: var(--font-size-metric);
   font-weight: 800;
   margin: 0;
 }
@@ -423,7 +423,7 @@ const CSS = `
 .sh-th-label {
   display: block;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: var(--font-size-body-small);
   letter-spacing: 0.02em;
   color: var(--th-text);
   line-height: 1.2;
@@ -435,7 +435,7 @@ const CSS = `
   height: 32px;
   box-sizing: border-box;
   margin-top: 8px;
-  font-size: 0.84rem;
+  font-size: var(--font-size-body-small);
   font-weight: 400;
   background-color: var(--th-input-bg) !important;
   color: var(--text-primary) !important;

@@ -140,10 +140,10 @@ export default function AlertsPage() {
 
 const CSS = `
 .al{width:100%;box-sizing:border-box;background:var(--bg-card,#fff);border:1px solid var(--border,#d5dbe8);border-radius:12px;padding:12px 16px;color:var(--text-primary,#14213d)}
-.al h1{display:inline-block;margin:0 0 10px;padding:6px 16px;border-radius:8px;background:#0b2559;color:#fff;font-size:20px}
+.al h1{display:inline-block;margin:0 0 10px;padding:6px 16px;border-radius:8px;background:#0b2559;color:#fff;font-size:var(--font-size-metric)}
 .al-bar{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
 .al-tabs{display:flex;flex-wrap:wrap;gap:8px}
-.al button{font:inherit;font-weight:700;font-size:var(--font-size-body-compact,13px);cursor:pointer}
+.al button{font:inherit;font-weight:700;font-size:var(--font-size-body-compact);cursor:pointer}
 .al-tabs button{padding:6px 14px;border-radius:8px;border:1px solid var(--border,#d5dbe8);background:var(--bg-secondary,#eef2fa);color:inherit}
 .al-tabs button[aria-pressed=true]{background:#1a73e8;border-color:#1a73e8;color:#fff}
 .al-mark{display:flex;align-items:center;gap:4px;border:0;background:none;color:var(--accent-blue,#1565e0)}
@@ -154,9 +154,9 @@ const CSS = `
 .al li.read .al-icon,.al li.read .al-text,.al li.read time{opacity:.55}
 .al-icon{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;background:color-mix(in srgb,currentColor 11%,transparent)}
 .al-text{display:flex;flex-direction:column;gap:4px;min-width:0}
-.al-text small,.al time{color:var(--text-secondary,#475067);font-size:var(--font-size-body-compact,13px)}
+.al-text small,.al time{color:var(--text-secondary,#475067);font-size:var(--font-size-body-compact)}
 .al time{font-weight:600}
-.al-badge{justify-self:end;padding:3px 12px;border-radius:999px;font-weight:700;font-size:12px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.al-badge{justify-self:end;padding:3px 12px;border-radius:999px;font-weight:700;font-size:var(--font-size-badge);background:color-mix(in srgb,currentColor 14%,transparent)}
 .al-note{margin:14px 0 4px;color:var(--text-secondary,#667085)}
 @media(max-width:640px){.al li a{grid-template-columns:44px 1fr auto}.al time{grid-column:2/-1;grid-row:2}}
 `;

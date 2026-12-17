@@ -133,7 +133,7 @@ export default function SignUpPage() {
           </div>
 
           <div>
-            <h2 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            <h2 style={{ fontSize: 'var(--font-size-metric-large)', fontWeight: 800, color: 'var(--text-primary)' }}>
               Registration Received!
             </h2>
             <div style={{
@@ -143,18 +143,18 @@ export default function SignUpPage() {
               borderRadius: 20,
               background: '#f59e0b20',
               color: '#f59e0b',
-              fontSize: '0.78rem',
+              fontSize: 'var(--font-size-micro)',
               fontWeight: 700,
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
             }}>
               Waiting List · Approval Pending
             </div>
-            <p style={{ fontSize: '0.86rem', color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: '0.5rem' }}>
+            <p style={{ fontSize: 'var(--font-size-body-compact)', color: 'var(--text-secondary)', lineHeight: 1.5, marginTop: '0.5rem' }}>
               Welcome, <b>{waitingListResult.userName}</b>! Your account has been created with role{' '}
               <b style={{ color: 'var(--accent-blue)' }}>{ROLE_LABELS[waitingListResult.role] || waitingListResult.role}</b>.
             </p>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '0.625rem', lineHeight: 1.4 }}>
+            <p style={{ fontSize: 'var(--font-size-tiny)', color: 'var(--text-muted)', marginTop: '0.625rem', lineHeight: 1.4 }}>
               An Administrator or Superadmin must review and grant access to your account before you can log in to the dashboard.
             </p>
           </div>
@@ -168,7 +168,7 @@ export default function SignUpPage() {
               background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
               color: '#ffffff',
               fontWeight: 700,
-              fontSize: '0.92rem',
+              fontSize: 'var(--font-size-brand)',
               border: 'none',
               cursor: 'pointer',
               marginTop: '0.5rem',
@@ -222,7 +222,7 @@ export default function SignUpPage() {
             <Zap size={24} color="#fff" fill="#fff" />
           </div>
           <h1 style={{
-            fontSize: '1.45rem',
+            fontSize: 'var(--font-size-display)',
             fontWeight: 800,
             color: 'var(--text-primary)',
             letterSpacing: '-0.02em',
@@ -230,7 +230,7 @@ export default function SignUpPage() {
             Create Your Account
           </h1>
           <p style={{
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-body-small)',
             color: 'var(--text-muted)',
             marginTop: '0.25rem',
           }}>
@@ -249,7 +249,7 @@ export default function SignUpPage() {
             background: '#ef444415',
             border: '1px solid #ef444435',
             color: '#ef4444',
-            fontSize: '0.82rem',
+            fontSize: 'var(--font-size-tiny)',
             lineHeight: 1.4,
           }}>
             <AlertCircle size={16} style={{ flexShrink: 0 }} />
@@ -263,7 +263,7 @@ export default function SignUpPage() {
           <div>
             <label style={{
               display: 'block',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               marginBottom: '0.35rem',
@@ -288,7 +288,7 @@ export default function SignUpPage() {
           <div>
             <label style={{
               display: 'block',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               marginBottom: '0.35rem',
@@ -313,18 +313,18 @@ export default function SignUpPage() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
               <label style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-tiny)',
                 fontWeight: 600,
                 color: 'var(--text-secondary)',
               }}>
                 Role <span style={{ color: '#ef4444' }}>*</span>
               </label>
               {(role === 'admin' || role === 'superadmin') ? (
-                <span style={{ fontSize: '0.72rem', color: '#10b981', fontWeight: 700 }}>
+                <span style={{ fontSize: 'var(--font-size-micro)', color: '#10b981', fontWeight: 700 }}>
                   Instant Access
                 </span>
               ) : (
-                <span style={{ fontSize: '0.72rem', color: '#f59e0b', fontWeight: 600 }}>
+                <span style={{ fontSize: 'var(--font-size-micro)', color: '#f59e0b', fontWeight: 600 }}>
                   Requires Approval
                 </span>
               )}
@@ -342,7 +342,7 @@ export default function SignUpPage() {
                   border: 'none',
                   outline: 'none',
                   color: 'var(--text-primary)',
-                  fontSize: '0.9rem',
+                  fontSize: 'var(--font-size-subtitle)',
                   cursor: 'pointer',
                   fontFamily: 'inherit',
                 }}
@@ -360,13 +360,13 @@ export default function SignUpPage() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
               <label style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-tiny)',
                 fontWeight: 600,
                 color: 'var(--text-secondary)',
               }}>
                 Email Address
               </label>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Optional</span>
+              <span style={{ fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>Optional</span>
             </div>
             <div className="auth-field-wrapper">
               <Mail size={15} color="var(--text-muted)" style={{ marginRight: '0.625rem', flexShrink: 0 }} />
@@ -385,7 +385,7 @@ export default function SignUpPage() {
           <div>
             <label style={{
               display: 'block',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               marginBottom: '0.35rem',
@@ -435,7 +435,7 @@ export default function SignUpPage() {
               background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
               color: '#ffffff',
               fontWeight: 700,
-              fontSize: '0.92rem',
+              fontSize: 'var(--font-size-brand)',
               border: 'none',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               display: 'flex',
@@ -461,7 +461,7 @@ export default function SignUpPage() {
         {/* Footer Link */}
         <div style={{
           textAlign: 'center',
-          fontSize: '0.82rem',
+          fontSize: 'var(--font-size-tiny)',
           color: 'var(--text-muted)',
           borderTop: '1px solid var(--border)',
           paddingTop: '0.875rem',

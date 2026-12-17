@@ -48,7 +48,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         }}>
           <Zap size={26} color="#fff" fill="#fff" />
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--text-muted)', fontSize: 'var(--font-size-subtitle)' }}>
           <Loader2 size={18} className="animate-spin" />
           <span>Verifying CUMI Enterprise Session...</span>
         </div>

@@ -1989,7 +1989,7 @@ export default function ShipmentEntryAndHistoryPage() {
                           borderRadius: 5,
                           background: 'var(--bg-card)',
                           color: 'var(--text-secondary)',
-                          fontSize: '0.72rem',
+                          fontSize: 'var(--font-size-micro)',
                         }}>
                           {header} → {field === 'shipmentId' ? 'shipment ID' : field.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`)}
                         </span>
@@ -2983,7 +2983,7 @@ function TrackingProgress({ shipment }: { shipment: Shipment }) {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 10,
+                    fontSize: 'var(--font-size-micro)',
                     fontWeight: 800,
                   }}
                 >

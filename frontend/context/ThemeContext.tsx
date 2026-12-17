@@ -24,6 +24,7 @@ export const FONT_SIZES = {
   metric: '1.35rem',
   metricLarge: '1.4rem',
   display: '1.5rem',
+  displayLarge: '2rem',
   chartLabel: '14px',
   chartLegend: '13px',
   chartTooltip: '14px',

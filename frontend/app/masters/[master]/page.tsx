@@ -208,11 +208,11 @@ export default function MasterEntryPage() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem', padding: '0.25rem' }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
         <div>
-          <Link href="/shipment-register/entry" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-blue)', textDecoration: 'none', fontSize: '0.82rem', marginBottom: 8 }}>
+          <Link href="/shipment-register/entry" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--accent-blue)', textDecoration: 'none', fontSize: 'var(--font-size-tiny)', marginBottom: 8 }}>
             <ArrowLeft size={14} /> New Entry
           </Link>
           <h1 style={{ fontSize: 'var(--font-size-section-heading)', fontWeight: 800, color: 'var(--text-primary)' }}>{title} Master</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 4 }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-body-small)', marginTop: 4 }}>
             Manage reusable values for the Import Register entry and edit forms.
           </p>
         </div>
@@ -227,7 +227,7 @@ export default function MasterEntryPage() {
             padding: '0.4rem 0.75rem',
             borderRadius: 7,
             textDecoration: 'none',
-            fontSize: '0.78rem',
+            fontSize: 'var(--font-size-micro)',
             fontWeight: 600,
             border: '1px solid var(--border)',
             background: type === masterType ? 'var(--accent-blue)' : 'var(--bg-card)',
@@ -243,7 +243,7 @@ export default function MasterEntryPage() {
           display: 'flex', alignItems: 'center', gap: 8, padding: '0.7rem 0.9rem', borderRadius: 8,
           border: `1px solid ${notice.type === 'error' ? 'rgba(239,68,68,0.35)' : 'rgba(16,185,129,0.35)'}`,
           background: notice.type === 'error' ? 'rgba(239,68,68,0.08)' : 'rgba(16,185,129,0.08)',
-          color: notice.type === 'error' ? '#b91c1c' : '#047857', fontSize: '0.85rem',
+          color: notice.type === 'error' ? '#b91c1c' : '#047857', fontSize: 'var(--font-size-body-small)',
         }}>
           {notice.type === 'error' ? <AlertCircle size={16} /> : <CheckCircle size={16} />}
           <span>{notice.text}</span>
@@ -309,7 +309,7 @@ export default function MasterEntryPage() {
 
       <div style={cardStyle}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '0.75rem' }}>
-          <span style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+          <span style={{ fontSize: 'var(--font-size-tiny)', color: 'var(--text-secondary)', fontWeight: 600 }}>
             {activeEntries.length} active / {entries.length} total
           </span>
           <div style={{ position: 'relative', minWidth: 220, flex: '0 1 280px' }}>
@@ -319,18 +319,18 @@ export default function MasterEntryPage() {
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               placeholder={`Search ${title.toLowerCase()}…`}
-              style={{ ...inputStyle, paddingLeft: 30, height: 34, fontSize: '0.82rem' }}
+              style={{ ...inputStyle, paddingLeft: 30, height: 34, fontSize: 'var(--font-size-tiny)' }}
             />
           </div>
         </div>
 
         {loading ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '1rem 0' }}>Loading…</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-body-small)', padding: '1rem 0' }}>Loading…</p>
         ) : filteredEntries.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', padding: '1rem 0' }}>No entries found.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: 'var(--font-size-body-small)', padding: '1rem 0' }}>No entries found.</p>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-body-small)' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                   {hasCode && <th style={thStyle}>Code</th>}
@@ -348,7 +348,7 @@ export default function MasterEntryPage() {
                       <td style={{ ...tdStyle, fontWeight: 600, color: 'var(--text-primary)' }}>{entry.name}</td>
                       <td style={tdStyle}>
                         <span style={{
-                          padding: '2px 8px', borderRadius: 999, fontSize: '0.74rem', fontWeight: 600,
+                          padding: '2px 8px', borderRadius: 999, fontSize: 'var(--font-size-micro)', fontWeight: 600,
                           background: entry.is_active ? 'rgba(16,185,129,0.12)' : 'rgba(148,163,184,0.18)',
                           color: entry.is_active ? '#047857' : 'var(--text-muted)',
                         }}>
@@ -388,7 +388,7 @@ const cardStyle: CSSProperties = {
 };
 const labelStyle: CSSProperties = {
   display: 'block',
-  fontSize: '0.78rem',
+  fontSize: 'var(--font-size-micro)',
   fontWeight: 600,
   color: 'var(--text-secondary)',
   marginBottom: 6,
@@ -402,7 +402,7 @@ const inputStyle: CSSProperties = {
   border: '1px solid var(--border)',
   background: 'var(--bg-card)',
   color: 'var(--text-primary)',
-  fontSize: '0.85rem',
+  fontSize: 'var(--font-size-body-small)',
 };
 const buttonStyle: CSSProperties = {
   display: 'inline-flex',
@@ -414,7 +414,7 @@ const buttonStyle: CSSProperties = {
   border: '1px solid var(--border)',
   background: 'var(--bg-card)',
   color: 'var(--text-primary)',
-  fontSize: '0.83rem',
+  fontSize: 'var(--font-size-tiny-plus)',
   fontWeight: 600,
   cursor: 'pointer',
 };
@@ -427,9 +427,9 @@ const smallBtnStyle: CSSProperties = {
   border: '1px solid var(--border)',
   background: 'var(--bg-card)',
   color: 'var(--text-secondary)',
-  fontSize: '0.76rem',
+  fontSize: 'var(--font-size-micro)',
   fontWeight: 600,
   cursor: 'pointer',
 };
-const thStyle: CSSProperties = { padding: '0.55rem 0.5rem', fontWeight: 600, fontSize: '0.78rem' };
+const thStyle: CSSProperties = { padding: '0.55rem 0.5rem', fontWeight: 600, fontSize: 'var(--font-size-micro)' };
 const tdStyle: CSSProperties = { padding: '0.6rem 0.5rem', color: 'var(--text-secondary)' };

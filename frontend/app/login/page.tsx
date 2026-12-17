@@ -89,7 +89,7 @@ export default function LoginPage() {
             <Zap size={24} color="#fff" fill="#fff" />
           </div>
           <h1 style={{
-            fontSize: '1.45rem',
+            fontSize: 'var(--font-size-display)',
             fontWeight: 800,
             color: 'var(--text-primary)',
             letterSpacing: '-0.02em',
@@ -97,7 +97,7 @@ export default function LoginPage() {
             Welcome to EnergyMeter
           </h1>
           <p style={{
-            fontSize: '0.85rem',
+            fontSize: 'var(--font-size-body-small)',
             color: 'var(--text-muted)',
             marginTop: '0.25rem',
           }}>
@@ -117,7 +117,7 @@ export default function LoginPage() {
               background: '#f59e0b15',
               border: '1px solid #f59e0b40',
               color: '#d97706',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               lineHeight: 1.4,
             }}>
               <Clock size={18} style={{ flexShrink: 0, marginTop: 1 }} color="#f59e0b" />
@@ -136,7 +136,7 @@ export default function LoginPage() {
               background: '#ef444415',
               border: '1px solid #ef444435',
               color: '#ef4444',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               lineHeight: 1.4,
             }}>
               <AlertCircle size={16} style={{ flexShrink: 0 }} />
@@ -151,7 +151,7 @@ export default function LoginPage() {
           <div>
             <label style={{
               display: 'block',
-              fontSize: '0.82rem',
+              fontSize: 'var(--font-size-tiny)',
               fontWeight: 600,
               color: 'var(--text-secondary)',
               marginBottom: '0.375rem',
@@ -180,7 +180,7 @@ export default function LoginPage() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.375rem' }}>
               <label style={{
-                fontSize: '0.82rem',
+                fontSize: 'var(--font-size-tiny)',
                 fontWeight: 600,
                 color: 'var(--text-secondary)',
               }}>
@@ -230,7 +230,7 @@ export default function LoginPage() {
               background: 'linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%)',
               color: '#ffffff',
               fontWeight: 700,
-              fontSize: '0.92rem',
+              fontSize: 'var(--font-size-brand)',
               border: 'none',
               cursor: isSubmitting ? 'not-allowed' : 'pointer',
               display: 'flex',
@@ -256,7 +256,7 @@ export default function LoginPage() {
         {/* Footer Link */}
         <div style={{
           textAlign: 'center',
-          fontSize: '0.82rem',
+          fontSize: 'var(--font-size-tiny)',
           color: 'var(--text-muted)',
           borderTop: '1px solid var(--border)',
           paddingTop: '1rem',

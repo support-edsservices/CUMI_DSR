@@ -44,14 +44,14 @@ const CSS = `
 .trk-vehicle{position:absolute;bottom:9px;transform:translateX(-50%);color:var(--accent-blue,#1565e0);display:flex;animation:trk-bob 1.6s ease-in-out infinite}
 .trk-vehicle.go{animation:trk-go 3s linear infinite}
 .trk ol{display:grid;grid-template-columns:repeat(5,1fr);list-style:none;margin:0;padding:0;text-align:center}
-.trk li{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--font-size-body-compact,13px);overflow-wrap:anywhere}
-.trk li span{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--bg-card,#fff);border:2px solid var(--border,#d5dbe8);font-size:12px}
+.trk li{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:var(--font-size-body-compact);overflow-wrap:anywhere}
+.trk li span{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:var(--bg-card,#fff);border:2px solid var(--border,#d5dbe8);font-size:var(--font-size-micro)}
 .trk li.done span{background:var(--accent-green,#10b981);border-color:transparent;color:#fff}
 .trk li.now span{background:var(--accent-blue,#1565e0);border-color:transparent;color:#fff}
 .trk li.now b{color:var(--accent-blue,#1565e0)}
 .trk li small{color:var(--text-secondary,#667085)}
 @keyframes trk-go{from{margin-left:0;opacity:.4}15%{opacity:1}85%{opacity:1}to{margin-left:20%;opacity:.4}}
 @keyframes trk-bob{50%{margin-bottom:4px}}
-@media(max-width:600px){.trk li{font-size:10px}.trk-top{font-size:13px}}
+@media(max-width:600px){.trk li{font-size:var(--font-size-micro)}.trk-top{font-size:var(--font-size-tiny)}}
 @media(prefers-reduced-motion:reduce){.trk-vehicle,.trk-vehicle.go{animation:none}}
 `;
