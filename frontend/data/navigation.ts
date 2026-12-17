@@ -53,6 +53,25 @@ export const navSections: NavSection[] = [
       { label: 'Dashboard', href: '/', icon: LayoutDashboard },
     ],
   },
+  
+  {
+    title: 'Lifecycle Management',
+    items: [
+      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
+    ],
+  },
+  {
+    title: 'Cost Analytics',
+    items: [
+      { label: 'Cost Analysis', href: '/analysis', icon: TrendingUp },
+    ],
+  },
+  {
+    title: 'Alerts & Notifications',
+    items: [
+      { label: 'Alerts', href: '/alerts', icon: BellRing },
+    ],
+  },
   {
     title: 'Supply Chain',
     items: [
@@ -78,25 +97,6 @@ export const navSections: NavSection[] = [
       },
     ],
   },
-  {
-    title: 'Cost Analytics',
-    items: [
-      { label: 'Cost Analysis', href: '/analysis', icon: TrendingUp },
-    ],
-  },
-  {
-    title: 'Lifecycle Management',
-    items: [
-      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
-    ],
-  },
-  {
-    title: 'Alerts & Notifications',
-    items: [
-      { label: 'Alerts', href: '/alerts', icon: BellRing },
-    ],
-  },
-  
   {
     title: 'Administration',
     adminOnly: true,
