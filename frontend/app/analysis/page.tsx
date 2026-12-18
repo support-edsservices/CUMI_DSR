@@ -9,10 +9,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
-import { useShipments, type Shipment } from '../dashboardData';
+import { getDefaultPoDateRange, useShipments, type Shipment } from '../dashboardData';
 
 type Row = Record<string, any>;
 type Data = Record<string, Row[]>;
+type Range = { from: string; to: string };
 
 const STATUSES = ['Pending Shipment', 'In Transit', 'At Port', 'Customs Clearance', 'Arrived'];
 const STATUS_ICON = [Package, Plane, Ship, ShieldCheck, CheckCircle2];
@@ -29,13 +30,27 @@ const full = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 const share = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
 const day = (v: string) => { const [y, m, d] = v.slice(0, 10).split('-'); return `${d}-${MONTHS[Number(m) - 1]}-${y}`; };
 
-// "YYYY-MM" for the month that is `back` months before this one
-const monthKey = (back: number) => {
-  const d = new Date();
+const iso = (d: Date) => d.toLocaleDateString('en-CA');
+const asDate = (v: string) => new Date(`${v}T00:00:00`);
+
+// Moves a date by whole months, keeping it inside the target month (31 Jan + 1 month = 28/29 Feb)
+function shiftMonths(v: string, by: number) {
+  const d = asDate(v);
+  const dayOfMonth = d.getDate();
   d.setDate(1);
-  d.setMonth(d.getMonth() - back);
-  return d.toLocaleDateString('en-CA').slice(0, 7);
-};
+  d.setMonth(d.getMonth() + by);
+  d.setDate(Math.min(dayOfMonth, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+  return iso(d);
+}
+
+// The period of the same length (in whole months) that ends the day before `r` starts
+function previous(r: Range): Range {
+  const [a, b] = [asDate(r.from), asDate(r.to)];
+  const months = (b.getFullYear() - a.getFullYear()) * 12 + b.getMonth() - a.getMonth() + 1;
+  const to = asDate(r.from);
+  to.setDate(to.getDate() - 1);
+  return { from: shiftMonths(r.from, -months), to: iso(to) };
+}
 
 const termGroup = (term: unknown) => {
   const t = String(term ?? '');
@@ -53,7 +68,7 @@ function utilisation(rows: Row[], id: string, value: string) {
   return { total, used: sum(rows.filter((r) => r[id]), 'UsageValue') };
 }
 
-function analyse(data: Data, months: number, category: string, status: string) {
+function analyse(data: Data, range: Range, category: string, status: string) {
   const of = (section: string, no: string) => (data[section] ?? []).filter((r) => r.ShipmentNo === no);
   const ships = (data.Shipment ?? []).map((h) => {
     const no = String(h.ShipmentNo);
@@ -61,7 +76,7 @@ function analyse(data: Data, months: number, category: string, status: string) {
     const bank = of('BillOfEntry', no);
     return {
       no, category: String(h.Category ?? ''), status: String(h.Status || 'Pending Shipment'),
-      month: (of('PurchaseOrder', no).map((p) => String(p.POCreatedDate ?? '').slice(0, 7)).filter(Boolean).sort()[0]) ?? '',
+      date: of('PurchaseOrder', no).map((p) => String(p.POCreatedDate ?? '').slice(0, 10)).filter(Boolean).sort()[0] ?? '',
       duty: sum(bank, 'DutyValue') || sum(cha, 'ImportDutyCharges'),
       dutyPaid: sum(bank.filter((b) => b.PaidDate), 'DutyValue'),
       freight: sum(of('Freight', no), 'ImportFreightCharges'),
@@ -73,30 +88,37 @@ function analyse(data: Data, months: number, category: string, status: string) {
   const shipOf = new Map(ships.map((s) => [s.no, s]));
   const pos = (data.PurchaseOrder ?? []).filter((p) => shipOf.has(p.ShipmentNo)).map((p) => ({
     ship: shipOf.get(p.ShipmentNo)!,
-    month: String(p.POCreatedDate ?? '').slice(0, 7),
+    date: String(p.POCreatedDate ?? '').slice(0, 10),
     value: num(p.TotalPOValue) * (p.POCurrency === 'INR' ? 1 : num(p.ExchangeRate)),
     term: termGroup(p.PaymentTerms),
   }));
 
   const okCat = (s: { category: string }) => !category || s.category === category;
   const okStatus = (s: { status: string }) => !status || s.status === status;
-  const span = (from: number, to: number) => {
-    const [a, b] = [monthKey(from), monthKey(to)];
-    const inside = (m: string) => !!m && m >= a && m <= b;
-    const mine = ships.filter((s) => inside(s.month) && okCat(s) && okStatus(s));
+  const span = (r: Range) => {
+    const inside = (d: string) => !!d && d >= r.from && d <= r.to;
+    const mine = ships.filter((s) => inside(s.date) && okCat(s) && okStatus(s));
     const total = (k: 'duty' | 'dutyPaid' | 'freight' | 'clearing' | 'storage' | 'other') => mine.reduce((n, s) => n + s[k], 0);
-    const list = pos.filter((p) => inside(p.month) && okCat(p.ship) && okStatus(p.ship));
+    const list = pos.filter((p) => inside(p.date) && okCat(p.ship) && okStatus(p.ship));
     return { mine, list, total, value: list.reduce((n, p) => n + p.value, 0),
       charges: ['duty', 'freight', 'clearing', 'storage', 'other'].reduce((n, k) => n + total(k as 'duty'), 0) };
   };
-  const now = span(months - 1, 0);
-  const before = span(months * 2 - 1, months);
+  const now = span(range);
+  const before = span(previous(range));
 
-  const trend = Array.from({ length: months }, (_, i) => {
-    const key = monthKey(months - 1 - i);
-    const rows = now.list.filter((p) => p.month === key);
+  // one bar group per month in the range (at most the last 24)
+  const keys: string[] = [];
+  let [y, m] = range.from.slice(0, 7).split('-').map(Number);
+  while (`${y}-${String(m).padStart(2, '0')}` <= range.to.slice(0, 7) && keys.length < 120) {
+    keys.push(`${y}-${String(m).padStart(2, '0')}`);
+    m += 1;
+    if (m > 12) { m = 1; y += 1; }
+  }
+  const crossesYears = range.from.slice(0, 4) !== range.to.slice(0, 4);
+  const trend = keys.slice(-24).map((key) => {
+    const rows = now.list.filter((p) => p.date.slice(0, 7) === key);
     return {
-      name: MONTHS[Number(key.slice(5)) - 1],
+      name: `${MONTHS[Number(key.slice(5)) - 1]}${crossesYears ? ` ${key.slice(2, 4)}` : ''}`,
       Alumina: rows.filter((p) => p.ship.category === 'Alumina').reduce((n, p) => n + p.value, 0),
       'Non Alumina': rows.filter((p) => p.ship.category !== 'Alumina').reduce((n, p) => n + p.value, 0),
     };
@@ -109,8 +131,7 @@ function analyse(data: Data, months: number, category: string, status: string) {
   ];
 
   // shipment status ignores the status filter, so every stage stays visible
-  const [a, b] = [monthKey(months - 1), monthKey(0)];
-  const forStatus = ships.filter((s) => s.month >= a && s.month <= b && okCat(s));
+  const forStatus = ships.filter((s) => s.date >= range.from && s.date <= range.to && okCat(s));
   const open = ships.filter((s) => okCat(s) && okStatus(s) && s.status !== 'Arrived').length;
 
   const count = new Map<string, number>();
@@ -156,7 +177,9 @@ export default function CostInsightsPage() {
   const { poPayments } = useShipments();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
-  const [months, setMonths] = useState(12);
+  const fy = getDefaultPoDateRange('year'); // current financial year, 1 April to 31 March
+  const fyRange: Range = { from: fy.startDate.slice(0, 10), to: fy.endDate.slice(0, 10) };
+  const [range, setRange] = useState<Range>(fyRange); // start and end date, both chosen by the user
   const [category, setCategory] = useState('');
   const [status, setStatus] = useState('');
 
@@ -171,7 +194,21 @@ export default function CostInsightsPage() {
   if (failed) return <p role="alert">Could not load the analysis. Reload the page to try again.</p>;
   if (!data) return <p>Loading analysis…</p>;
 
-  const { now, before, trend, cost, forStatus, open, terms, allowed } = analyse(data, months, category, status);
+  // Quick choices that fill in the start and end dates
+  const today = new Date();
+  const fyStart = Number(fyRange.from.slice(0, 4));
+  const dayBefore = (v: string) => { const d = asDate(v); d.setDate(d.getDate() - 1); return iso(d); };
+  const presets: Record<string, [string, Range]> = {
+    fy: [`This Financial Year (${fyStart}-${String((fyStart + 1) % 100).padStart(2, '0')})`, fyRange],
+    lastfy: [`Last Financial Year (${fyStart - 1}-${String(fyStart % 100).padStart(2, '0')})`, { from: shiftMonths(fyRange.from, -12), to: dayBefore(fyRange.from) }],
+    ...Object.fromEntries([12, 6, 3].map((n): [string, [string, Range]] => [`l${n}`, [`Last ${n} Months`, {
+      from: iso(new Date(today.getFullYear(), today.getMonth() - (n - 1), 1)),
+      to: iso(new Date(today.getFullYear(), today.getMonth() + 1, 0)),
+    }]])),
+  };
+  const chosen = Object.keys(presets).find((k) => presets[k][1].from === range.from && presets[k][1].to === range.to) ?? 'custom';
+
+  const { now, before, trend, cost, forStatus, open, terms, allowed } = analyse(data, range, category, status);
   const charges = now.charges;
   const unpaid = poPayments.filter((p: Shipment) => allowed.has(p.id) && !['PAID', 'NO PAYMENT'].includes(p.paymentStatus));
   const pending = unpaid.reduce((n, p) => n + p.valueINR, 0);
@@ -188,8 +225,17 @@ export default function CostInsightsPage() {
       <header>
         <span className="ci-logo"><BarChart3 size={26} color="#1a73e8" /></span>
         <h1>Cost Analysis &amp; Import Insights</h1>
-        <Select Icon={Calendar} label="Period" value={months} onChange={(v) => setMonths(Number(v))}>
-          {[12, 6, 3].map((m) => <option key={m} value={m}>Last {m} Months</option>)}
+        <label className="ci-date">Start date
+          <input type="date" aria-label="Start date" value={range.from} max={range.to}
+            onChange={(e) => e.target.value && setRange({ from: e.target.value, to: e.target.value > range.to ? e.target.value : range.to })} />
+        </label>
+        <label className="ci-date">End date
+          <input type="date" aria-label="End date" value={range.to} min={range.from}
+            onChange={(e) => e.target.value && setRange({ from: e.target.value < range.from ? e.target.value : range.from, to: e.target.value })} />
+        </label>
+        <Select Icon={Calendar} label="Quick select" value={chosen} onChange={(k) => presets[k] && setRange(presets[k][1])}>
+          {Object.entries(presets).map(([k, [label]]) => <option key={k} value={k}>{label}</option>)}
+          {chosen === 'custom' && <option value="custom">Custom Range</option>}
         </Select>
         <Select Icon={LayoutGrid} label="Category" value={category} onChange={setCategory}>
           <option value="">All Categories</option><option>Alumina</option><option>Non Alumina</option>
@@ -329,6 +375,8 @@ const CSS = `
 .ci-select{position:relative;display:flex;align-items:center;gap:8px;padding:0 12px;height:40px;border-radius:10px;border:1px solid var(--border,#dbe5f6);background:var(--bg-card,#fff);box-shadow:0 2px 6px rgba(21,101,224,.06);font-weight:600}
 .ci-select select{appearance:none;border:0!important;outline:0;background:transparent!important;color:inherit!important;font:inherit;padding-right:20px;cursor:pointer}
 .ci-select svg:last-child{position:absolute;right:10px;pointer-events:none}
+.ci-date{display:flex;align-items:center;gap:8px;padding:0 12px;height:40px;border-radius:10px;border:1px solid var(--border,#dbe5f6);background:var(--bg-card,#fff);box-shadow:0 2px 6px rgba(21,101,224,.06);font-weight:600}
+.ci-date input{font:inherit;border:0!important;outline:0;background:transparent!important;color:var(--text-primary,#14213d)!important}
 .ci-card{min-width:0;box-sizing:border-box;padding:14px 16px;border-radius:14px;border:1px solid var(--border,#e1e9f7);background:var(--bg-card,#fff);box-shadow:0 3px 12px rgba(21,101,224,.07)}
 .ci h2{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:var(--font-size-body,15px);font-weight:700}
 .ci-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
