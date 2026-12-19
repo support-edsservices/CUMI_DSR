@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { Eye, Pencil, Plus, Search, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import { BASE_URL } from '@/data/ENUM';
 import ShipmentWizard from '../ShipmentWizard';
 import { MODE_ICONS, STATUSES } from '../Tracker';
@@ -32,6 +33,7 @@ const has = (it: Item, keys: string[], q: string) =>
 
 export default function ShipmentHistoryPage() {
   const { fetchWithAuth } = useAuth();
+  const { symbol, formatFull } = useCurrency();
   const [items, setItems] = useState<Item[]>([]);
   const [state, setState] = useState<'loading' | 'error' | 'ready'>('loading');
   const [search, setSearch] = useState('');
@@ -110,6 +112,9 @@ export default function ShipmentHistoryPage() {
         </span>
       );
     }
+    if (key === 'ValueINR') {
+      return it.ValueINR != null && it.ValueINR !== '' ? formatFull(Number(it.ValueINR), 2) : '-';
+    }
     return val(it, key);
   };
 
@@ -160,9 +165,9 @@ export default function ShipmentHistoryPage() {
         <table>
           <thead>
             <tr>
-              {COLUMNS.map(([label], i) => (
-                <th key={label}>
-                  <span className="sh-th-label">{label}</span>
+              {COLUMNS.map(([label, key], i) => (
+                <th key={key}>
+                  <span className="sh-th-label">{key === 'ValueINR' ? `Value (${symbol.trim()})` : label}</span>
                   <input
                     aria-label={`Filter ${label}`}
                     placeholder="Filter…"

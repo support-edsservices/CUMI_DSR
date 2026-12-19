@@ -1,9 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { Bell, Menu, Moon, Sun, User, X, AlertTriangle, Anchor } from 'lucide-react';
+import { Bell, Menu, Moon, Sun, User, X, AlertTriangle, Anchor, Coins } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSidebar } from '@/context/SidebarContext';
+import { useCurrency, currencySymbol } from '@/context/CurrencyContext';
 import { ROLE_LABELS } from '@/data/ENUM';
 import { Shipment } from '@/types/shipment';
 import { formatDMY, getPaymentDueDate } from '@/data/shipmentData';
@@ -20,6 +21,7 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
   const { theme, toggle } = useTheme();
   const { user } = useAuth();
   const { setMobileOpen } = useSidebar();
+  const { currency, setCurrency, currencies } = useCurrency();
   const [showNotifications, setShowNotifications] = useState(false);
 
   const displayName = user?.user_name || user?.name || 'Guest';
@@ -65,6 +67,47 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
           </p>
         )}
       </div>
+
+      {/* Display currency selector */}
+      <label
+        title="Select display currency (values convert from INR using Currency Master rates)"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.35rem',
+          padding: '0.25rem 0.55rem',
+          borderRadius: 7,
+          background: 'var(--bg-secondary)',
+          border: '1px solid var(--border)',
+          color: 'var(--text-primary)',
+          fontSize: 'var(--font-size-body-small)',
+          fontWeight: 700,
+          flexShrink: 0,
+        }}
+      >
+        <Coins size={14} color="var(--accent-blue)" />
+        <select
+          aria-label="Display currency"
+          value={currency}
+          onChange={(e) => setCurrency(e.target.value)}
+          style={{
+            background: 'transparent',
+            border: 'none',
+            outline: 'none',
+            color: 'var(--text-primary)',
+            fontFamily: 'inherit',
+            fontSize: 'var(--font-size-body-small)',
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {currencies.map((c) => (
+            <option key={c.name} value={c.name} style={{ background: 'var(--bg-card)', color: 'var(--text-primary)' }}>
+              {c.name} ({currencySymbol(c.name).trim()})
+            </option>
+          ))}
+        </select>
+      </label>
 
       {/* Notifications */}
       <div style={{ position: 'relative' }}>

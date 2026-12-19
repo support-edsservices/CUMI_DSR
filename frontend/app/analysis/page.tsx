@@ -8,6 +8,7 @@ import {
   Plane, Ship, ShieldCheck, Truck, Wallet, Gauge, CalendarClock,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import { BASE_URL } from '@/data/ENUM';
 import { getDefaultPoDateRange, useShipments, type Shipment } from '../dashboardData';
 
@@ -68,14 +69,26 @@ function utilisation(rows: Row[], id: string, value: string) {
   return { total, used: sum(rows.filter((r) => r[id]), 'UsageValue') };
 }
 
-function analyse(data: Data, range: Range, category: string, status: string) {
+function analyse(data: Data, range: Range, category: string, status: string, rateFor: (code?: string) => number) {
   const of = (section: string, no: string) => (data[section] ?? []).filter((r) => r.ShipmentNo === no);
+  const ratesByShip = new Map<string, Record<string, number>>();
+  for (const sr of data.ShipmentCurrencyRate ?? []) {
+    const no = String(sr.ShipmentNo ?? '');
+    const code = String(sr.CurrencyCode ?? '').trim().toUpperCase();
+    const val = num(sr.RateINR);
+    if (no && code && val > 0) {
+      const map = ratesByShip.get(no) ?? {};
+      map[code] = val;
+      ratesByShip.set(no, map);
+    }
+  }
   const ships = (data.Shipment ?? []).map((h) => {
     const no = String(h.ShipmentNo);
     const cha = of('CHAAgent', no);
     const bank = of('BillOfEntry', no);
     return {
       no, category: String(h.Category ?? ''), status: String(h.Status || 'Pending Shipment'),
+      rates: ratesByShip.get(no) ?? {},
       date: of('PurchaseOrder', no).map((p) => String(p.POCreatedDate ?? '').slice(0, 10)).filter(Boolean).sort()[0] ?? '',
       duty: sum(bank, 'DutyValue') || sum(cha, 'ImportDutyCharges'),
       dutyPaid: sum(bank.filter((b) => b.PaidDate), 'DutyValue'),
@@ -86,12 +99,17 @@ function analyse(data: Data, range: Range, category: string, status: string) {
     };
   });
   const shipOf = new Map(ships.map((s) => [s.no, s]));
-  const pos = (data.PurchaseOrder ?? []).filter((p) => shipOf.has(p.ShipmentNo)).map((p) => ({
-    ship: shipOf.get(p.ShipmentNo)!,
-    date: String(p.POCreatedDate ?? '').slice(0, 10),
-    value: num(p.TotalPOValue) * (p.POCurrency === 'INR' ? 1 : num(p.ExchangeRate)),
-    term: termGroup(p.PaymentTerms),
-  }));
+  const pos = (data.PurchaseOrder ?? []).filter((p) => shipOf.has(p.ShipmentNo)).map((p) => {
+    const ship = shipOf.get(p.ShipmentNo)!;
+    const cur = String(p.POCurrency || '').trim().toUpperCase();
+    const rate = cur === 'INR' ? 1 : (num(p.ExchangeRate) || ship.rates[cur] || rateFor(cur));
+    return {
+      ship,
+      date: String(p.POCreatedDate ?? '').slice(0, 10),
+      value: num(p.TotalPOValue) * rate,
+      term: termGroup(p.PaymentTerms),
+    };
+  });
 
   const okCat = (s: { category: string }) => !category || s.category === category;
   const okStatus = (s: { status: string }) => !status || s.status === status;
@@ -174,6 +192,7 @@ function Select({ Icon, value, onChange, children, label }: { Icon: typeof Calen
 
 export default function CostInsightsPage() {
   const { fetchWithAuth } = useAuth();
+  const { symbol, rateFor, convertFromINR, formatCompact, formatFull } = useCurrency();
   const { poPayments } = useShipments();
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
@@ -208,7 +227,12 @@ export default function CostInsightsPage() {
   };
   const chosen = Object.keys(presets).find((k) => presets[k][1].from === range.from && presets[k][1].to === range.to) ?? 'custom';
 
-  const { now, before, trend, cost, forStatus, open, terms, allowed } = analyse(data, range, category, status);
+  const { now, before, trend, cost, forStatus, open, terms, allowed } = analyse(data, range, category, status, rateFor);
+  const displayTrend = trend.map((t) => ({
+    ...t,
+    Alumina: convertFromINR(t.Alumina),
+    'Non Alumina': convertFromINR(t['Non Alumina']),
+  }));
   const charges = now.charges;
   const unpaid = poPayments.filter((p: Shipment) => allowed.has(p.id) && !['PAID', 'NO PAYMENT'].includes(p.paymentStatus));
   const pending = unpaid.reduce((n, p) => n + p.valueINR, 0);
@@ -246,11 +270,11 @@ export default function CostInsightsPage() {
       </header>
 
       <div className="ci-kpis">
-        <Kpi label="Total Import Value" value={short(now.value)} Icon={IndianRupee} color="#1a73e8" now={now.value} prev={before.value} />
-        <Kpi label="Duty Paid" value={short(now.total('dutyPaid'))} Icon={ShieldCheck} color="#7c4dcc" now={now.total('dutyPaid')} prev={before.total('dutyPaid')} />
-        <Kpi label="Total Charges" value={short(charges)} Icon={Layers} color="#22c7b8" now={charges} prev={before.charges} costUp />
-        <Kpi label="Freight Charges" value={short(now.total('freight'))} Icon={Truck} color="#f5a623" now={now.total('freight')} prev={before.total('freight')} costUp />
-        <Kpi label="Pending Payments" value={short(pending)} Icon={Wallet} color="#1a62e8" note={`${unpaid.length} PO(s) unpaid`} />
+        <Kpi label="Total Import Value" value={formatCompact(now.value)} Icon={IndianRupee} color="#1a73e8" now={now.value} prev={before.value} />
+        <Kpi label="Duty Paid" value={formatCompact(now.total('dutyPaid'))} Icon={ShieldCheck} color="#7c4dcc" now={now.total('dutyPaid')} prev={before.total('dutyPaid')} />
+        <Kpi label="Total Charges" value={formatCompact(charges)} Icon={Layers} color="#22c7b8" now={charges} prev={before.charges} costUp />
+        <Kpi label="Freight Charges" value={formatCompact(now.total('freight'))} Icon={Truck} color="#f5a623" now={now.total('freight')} prev={before.total('freight')} costUp />
+        <Kpi label="Pending Payments" value={formatCompact(pending)} Icon={Wallet} color="#1a62e8" note={`${unpaid.length} PO(s) unpaid`} />
         <Kpi label="Active Shipments" value={String(open)} Icon={CheckCircle2} color="#0f9d58" note="Not yet arrived" />
       </div>
 
@@ -260,12 +284,12 @@ export default function CostInsightsPage() {
             <span className="ci-legend"><i style={{ background: '#1a62e8' }} />Alumina<i style={{ background: '#22c7b8' }} />Non Alumina</span>
           </h2>
           <ResponsiveContainer width="100%" height={250}>
-            <BarChart data={trend} barGap={3} margin={{ left: 0, right: 8, top: 4 }}>
+            <BarChart data={displayTrend} barGap={3} margin={{ left: 0, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} stroke="var(--border,#e3e8f2)" />
               <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12 }} />
               <YAxis tickFormatter={compact} axisLine={false} tickLine={false} width={52} tick={{ fontSize: 12 }}
-                label={{ value: 'Value (₹)', angle: -90, position: 'insideLeft', fontSize: 11 }} />
-              <Tooltip formatter={(v: any) => full(Number(v))} cursor={{ fill: 'rgba(26,115,232,.06)' }} />
+                label={{ value: `Value (${symbol.trim()})`, angle: -90, position: 'insideLeft', fontSize: 11 }} />
+              <Tooltip formatter={(v: any) => `${symbol}${Math.round(Number(v)).toLocaleString('en-IN')}`} cursor={{ fill: 'rgba(26,115,232,.06)' }} />
               <Bar dataKey="Alumina" fill="#1a62e8" radius={[3, 3, 0, 0]} maxBarSize={20} />
               <Bar dataKey="Non Alumina" fill="#22c7b8" radius={[3, 3, 0, 0]} maxBarSize={20} />
             </BarChart>
@@ -281,10 +305,10 @@ export default function CostInsightsPage() {
                   <Pie data={charges ? cost : [{ name: 'None', value: 1 }]} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={2}>
                     {(charges ? cost : [{}]).map((_, i) => <Cell key={i} fill={charges ? COST_COLORS[i] : 'var(--border,#e3e8f2)'} />)}
                   </Pie>
-                  {charges > 0 && <Tooltip formatter={(v: any) => full(Number(v))} />}
+                  {charges > 0 && <Tooltip formatter={(v: any) => formatFull(Number(v))} />}
                 </PieChart>
               </ResponsiveContainer>
-              <p><b>{short(charges)}</b><small>Total Charges</small></p>
+              <p><b>{formatCompact(charges)}</b><small>Total Charges</small></p>
             </div>
             <ul>
               {cost.map((c, i) => <li key={c.name}><i style={{ background: COST_COLORS[i] }} />{c.name}<b>{share(c.value, charges).toFixed(1)}%</b></li>)}
@@ -337,7 +361,7 @@ export default function CostInsightsPage() {
                   return (
                     <tr key={`${p.id}-${p.poNo}`}>
                       <td>{p.poNo || p.id}</td><td title={p.supplier}>{p.supplier}</td><td>{day(p.dueDate)}</td>
-                      <td>{p.valueINR ? full(p.valueINR) : '—'}</td><td><span className={`ci-pill ${state[1]}`}>{state[0]}</span></td>
+                      <td>{p.valueINR ? formatFull(p.valueINR) : '—'}</td><td><span className={`ci-pill ${state[1]}`}>{state[0]}</span></td>
                     </tr>
                   );
                 })}

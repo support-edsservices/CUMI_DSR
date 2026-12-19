@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/context/ThemeContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { SidebarProvider } from "@/context/SidebarContext";
 import { NotificationProvider } from "@/context/NotificationContext";
+import { CurrencyProvider } from "@/context/CurrencyContext";
 import AppShell from "@/components/AppShell";
 import './globals.css';
 
@@ -23,9 +24,11 @@ export default function RootLayout({
         <ThemeProvider>
           <AuthProvider>
             <SidebarProvider>
-              <NotificationProvider>
-                <AppShell>{children}</AppShell>
-              </NotificationProvider>
+              <CurrencyProvider>
+                <NotificationProvider>
+                  <AppShell>{children}</AppShell>
+                </NotificationProvider>
+              </CurrencyProvider>
             </SidebarProvider>
           </AuthProvider>
         </ThemeProvider>

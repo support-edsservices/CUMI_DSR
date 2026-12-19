@@ -44,6 +44,7 @@ DB_TABLES = {
     "register_epcg": "EPCG",
     "register_scrip_details": "ScripDetails",
     "register_cha_agent": "CHAAgent",
+    "register_shipment_currency": "ShipmentCurrencyRate",
     # Import Register Master tables
     "master_divisions": "DivisionMaster",
     "master_vendors": "VendorMaster",
@@ -74,7 +75,7 @@ REGISTER_TABLES: dict[str, dict[str, object]] = {
     section: {"table": DB_TABLES[db_key], "columns": [*cols.split(), "AttachmentLink"]}
     for section, (db_key, cols) in {
         "Shipment": ("register_shipment", "Category Div Material Status"),
-        "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA PaymentStatus"),
+        "PurchaseOrder": ("register_purchase_order", "PONumber POCreatedDate POAuthDate VendorCode VendorName TotalPOValue CountryOfOrigin POCurrency ExchangeRate PaymentTerms IncoTerms DeliveryDateETD ExpectedDateETA PaymentStatus"),
         "ProformaInvoice": ("register_proforma_invoice", "PO_No ProformaInvoiceNo ProformaInvoiceDate ProformaInvoiceValue ProformaInvoiceCurrency IsPaymentCompleted"),
         "CommercialInvoice": ("register_commercial_invoice", "PO_No CommercialInvoiceNo CommercialInvoiceDate CommercialInvoiceValue CommercialInvoiceCurrency DueDateOfPayment DueDays"),
         "BillOfEntry": ("register_bill_of_entry", "PO_No BOENumber BOEDate DutyType DutyTypeDate CommunicateToAccounts CommunicatedDate DutyChallanNo DutyValue PaidDate Port BOECurrency BOEValue"),

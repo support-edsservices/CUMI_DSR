@@ -58,6 +58,8 @@ def list_register(_user: dict = Depends(get_current_user)):
     boe_tbl = DB_TABLES["register_bill_of_entry"]
     cha_tbl = DB_TABLES["register_cha_agent"]
     bank_tbl = DB_TABLES["register_bank_details"]
+    scr_tbl = DB_TABLES["register_shipment_currency"]
+    currency_tbl = MASTER_TABLES["currencies"]["table"]
     conn = _open()
     try:
         cur = conn.cursor(dictionary=True)
@@ -78,15 +80,45 @@ def list_register(_user: dict = Depends(get_current_user)):
                    {_joined('BOENumber', boe_tbl)} AS BOENos,
                    {_joined('BOEDate', boe_tbl)} AS BOEDates,
                    {_joined('CHAAgentName', cha_tbl)} AS CHAName,
-                   (SELECT ROUND(SUM(p.TotalPOValue * IF(p.POCurrency = 'INR', 1, p.ExchangeRate)), 2)
-                      FROM `{po_tbl}` p
-                     WHERE p.ShipmentNo = s.ShipmentNo) AS ValueINR,
                    (SELECT MIN(POCreatedDate) FROM `{po_tbl}` p WHERE p.ShipmentNo = s.ShipmentNo) AS FirstPODate,
                    (SELECT MIN(DueDateOfPayment) FROM `{ci_tbl}` c WHERE c.ShipmentNo = s.ShipmentNo) AS DueDate,
                    EXISTS(SELECT 1 FROM `{bank_tbl}` b WHERE b.ShipmentNo = s.ShipmentNo AND b.RemittanceDate IS NOT NULL) AS Remitted
             FROM `{shipment_tbl}` s WHERE s.isActive = 1 ORDER BY s.Id DESC
         """)
-        return cur.fetchall()
+        rows = cur.fetchall()
+        cur.execute(f"SELECT Name, RateINR FROM `{currency_tbl}` WHERE IsActive = 1")
+        default_rates = {
+            str(r["Name"]).strip().upper(): float(r["RateINR"])
+            for r in cur.fetchall()
+            if r.get("RateINR") is not None
+        }
+        cur.execute(f"SELECT ShipmentNo, CurrencyCode, RateINR FROM `{scr_tbl}`")
+        rates_by_ship: dict[str, dict[str, float]] = {}
+        for sr in cur.fetchall():
+            if sr.get("RateINR") is not None and float(sr["RateINR"]) > 0:
+                rates_by_ship.setdefault(sr["ShipmentNo"], {})[str(sr["CurrencyCode"]).strip().upper()] = float(sr["RateINR"])
+        cur.execute(f"SELECT ShipmentNo, TotalPOValue, POCurrency, ExchangeRate FROM `{po_tbl}`")
+        pos_by_ship: dict[str, list[dict[str, Any]]] = {}
+        for po in cur.fetchall():
+            pos_by_ship.setdefault(po["ShipmentNo"], []).append(po)
+        for row in rows:
+            ship_rates = rates_by_ship.get(row["ShipmentNo"], {})
+            total_inr = 0.0
+            has_val = False
+            for po in pos_by_ship.get(row["ShipmentNo"], []):
+                val = po.get("TotalPOValue")
+                if val is None:
+                    continue
+                cur_code = str(po.get("POCurrency") or "").strip().upper()
+                rate = 1.0 if cur_code == "INR" else (
+                    float(po["ExchangeRate"]) if po.get("ExchangeRate") is not None
+                    else ship_rates.get(cur_code) or default_rates.get(cur_code)
+                )
+                if rate:
+                    total_inr += float(val) * float(rate)
+                    has_val = True
+            row["ValueINR"] = round(total_inr, 2) if has_val else None
+        return rows
     finally:
         conn.close()
 
@@ -155,6 +187,12 @@ def get_register(no: str, _user: dict = Depends(get_current_user)):
             select = ", ".join(f"`{c}`" for c in names)
             cur.execute(f"SELECT {select} FROM `{table}` WHERE ShipmentNo = %s ORDER BY Id", (no,))
             result[section] = cur.fetchall()
+        scr_tbl = DB_TABLES["register_shipment_currency"]
+        cur.execute(f"SELECT CurrencyCode, RateINR FROM `{scr_tbl}` WHERE ShipmentNo = %s ORDER BY Id", (no,))
+        result["ShipmentCurrencyRate"] = [
+            {"CurrencyCode": r["CurrencyCode"], "RateINR": float(r["RateINR"])}
+            for r in cur.fetchall()
+        ]
         return result
     finally:
         conn.close()
@@ -277,6 +315,25 @@ def _save(data: Payload, existing: str | None, actor: str | None = None):
                 names = ", ".join(f"`{c}`" for c in values)
                 marks = ", ".join(["%s"] * len(values))
                 cur.execute(f"INSERT INTO `{table}` ({names}) VALUES ({marks})", list(values.values()))
+        scr_tbl = DB_TABLES["register_shipment_currency"]
+        if existing:
+            cur.execute(f"DELETE FROM `{scr_tbl}` WHERE ShipmentNo = %s", (no,))
+        for rate_row in data.get("ShipmentCurrencyRate", []):
+            cur_code = str(rate_row.get("CurrencyCode") or "").strip().upper()[:3]
+            raw_rate = rate_row.get("RateINR")
+            if not cur_code or raw_rate in (None, ""):
+                continue
+            try:
+                rate_val = float(raw_rate)
+            except (TypeError, ValueError):
+                continue
+            if rate_val <= 0:
+                continue
+            cur.execute(
+                f"INSERT INTO `{scr_tbl}` (ShipmentNo, CurrencyCode, RateINR) VALUES (%s, %s, %s) "
+                f"ON DUPLICATE KEY UPDATE RateINR = VALUES(RateINR)",
+                (no, cur_code, rate_val),
+            )
         _sync_masters(cur, data, actor)
         conn.commit()
         return {"ShipmentNo": no}

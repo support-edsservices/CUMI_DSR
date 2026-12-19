@@ -67,9 +67,10 @@ CREATE TABLE IF NOT EXISTS IncoTermMaster (
 
 -- 5. Currency (INR, USD, AED ...)
 CREATE TABLE IF NOT EXISTS CurrencyMaster (
-    Id         INT          NOT NULL AUTO_INCREMENT,
-    Name       VARCHAR(3)   NOT NULL,      -- 3-letter code
-    IsActive   TINYINT(1)   NOT NULL DEFAULT 1,
+    Id         INT            NOT NULL AUTO_INCREMENT,
+    Name       VARCHAR(3)     NOT NULL,      -- 3-letter code
+    RateINR    DECIMAL(12, 4) NOT NULL DEFAULT 1.0000, -- INR equivalent per 1 unit
+    IsActive   TINYINT(1)     NOT NULL DEFAULT 1,
     CreatedBy  VARCHAR(20)  NULL,
     CreatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UpdatedAt  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

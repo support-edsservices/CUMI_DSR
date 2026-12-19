@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronRight,
   ChevronUp,
+  Coins,
   Container,
   CreditCard,
   ExternalLink,
@@ -161,6 +162,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   const [data, setData] = useState<FormData>({});
   const [openList, setOpenList] = useState<number[]>([0]);
   const [active, setActive] = useState<number | null>(null);
+  const [currencyPanelOpen, setCurrencyPanelOpen] = useState(false);
   const [saved, setSaved] = useState(shipmentNo ?? '');
   const [loading, setLoading] = useState(!!shipmentNo);
   const [loadFailed, setLoadFailed] = useState(false);
@@ -349,11 +351,75 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
   }, [data.PurchaseOrder, data.CommercialInvoice, data.Transport, data.BillOfEntry, data.ProformaInvoice, masters]);
 
   const rowsOf = (name: string): Row[] => (data[name]?.length ? data[name] : [{}]);
+
+  const shipCurrencyRates: Record<string, string> = {};
+  for (const r of data.ShipmentCurrencyRate ?? []) {
+    const code = String(r.CurrencyCode ?? '').trim().toUpperCase();
+    const val = String(r.RateINR ?? '').trim();
+    if (code && val) shipCurrencyRates[code] = val;
+  }
+
+  const defaultCurrencyRate = (code: string): string => {
+    const upper = code.trim().toUpperCase();
+    if (upper === 'INR') return '1';
+    const matched = (masters.currencies ?? []).find((e) => e.name.toUpperCase() === upper);
+    return matched?.rate_inr ? String(matched.rate_inr) : '';
+  };
+
+  const shipmentRateFor = (code: string): string => {
+    const upper = code.trim().toUpperCase();
+    if (upper === 'INR') return '1';
+    return shipCurrencyRates[upper] ?? defaultCurrencyRate(upper);
+  };
+
+  const upsertShipmentRateRow = (rows: Row[], code: string, val: string): Row[] => {
+    const filtered = rows.filter((r) => String(r.CurrencyCode ?? '').trim().toUpperCase() !== code);
+    if (val.trim() === '') return filtered;
+    return [...filtered, { CurrencyCode: code, RateINR: val }];
+  };
+
+  const applyShipmentRatesMap = (nextRates: Record<string, string>) => {
+    setData((d) => {
+      const nextRateRows: Row[] = Object.entries(nextRates)
+        .filter(([code, val]) => code !== 'INR' && val.trim() !== '')
+        .map(([CurrencyCode, RateINR]) => ({ CurrencyCode, RateINR }));
+      const poRows = (d.PurchaseOrder ?? []).map((po) => {
+        const cur = String(po.POCurrency ?? '').trim().toUpperCase();
+        if (cur && cur !== 'INR' && nextRates[cur]) {
+          return { ...po, ExchangeRate: nextRates[cur] };
+        }
+        return po;
+      });
+      return { ...d, ShipmentCurrencyRate: nextRateRows, ...(d.PurchaseOrder ? { PurchaseOrder: poRows } : {}) };
+    });
+  };
+
+  const setShipmentCurrencyRate = (code: string, val: string) => {
+    const upper = code.trim().toUpperCase();
+    if (upper === 'INR') return;
+    setData((d) => {
+      const nextRateRows = upsertShipmentRateRow(d.ShipmentCurrencyRate ?? [], upper, val);
+      const poRows = (d.PurchaseOrder ?? []).map((po) =>
+        String(po.POCurrency ?? '').trim().toUpperCase() === upper
+          ? { ...po, ExchangeRate: val || defaultCurrencyRate(upper) }
+          : po,
+      );
+      return { ...d, ShipmentCurrencyRate: nextRateRows, ...(d.PurchaseOrder ? { PurchaseOrder: poRows } : {}) };
+    });
+  };
+
   const setValue = (name: string, i: number, key: string, value: string) => {
     if (key === 'ShipmentNo') setMessage({ text: '', error: false });
     setData((d) => {
       const rows = d[name]?.length ? [...d[name]] : [{}];
       rows[i] = { ...rows[i], [key]: value };
+      if (name === 'PurchaseOrder' && key === 'ExchangeRate') {
+        const poCur = String(rows[i].POCurrency ?? '').trim().toUpperCase();
+        if (poCur && poCur !== 'INR') {
+          const nextRateRows = upsertShipmentRateRow(d.ShipmentCurrencyRate ?? [], poCur, value);
+          return { ...d, [name]: rows, ShipmentCurrencyRate: nextRateRows };
+        }
+      }
       return { ...d, [name]: rows };
     });
   };
@@ -598,6 +664,11 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
             if (codeField) {
               const matched = entries.find((e) => e.name === selected);
               if (matched?.code) onFieldChange(codeField, matched.code);
+            }
+            if (f.key === 'POCurrency') {
+              const upper = selected.trim().toUpperCase();
+              const rate = shipmentRateFor(upper);
+              if (rate) onFieldChange('ExchangeRate', rate);
             }
           }}
         />
@@ -850,6 +921,7 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
               )}
             </div>
           ))}
+          {table.name === 'Shipment' && shipmentCurrencySection('ship-step-rate')}
           {table.name !== 'Shipment' && (
             <button type="button" className="sw-link" onClick={() => setData((d) => ({ ...d, [table.name]: [...rowsOf(table.name), {}] }))}>
               <Plus size={15} /> Add another {table.title}
@@ -859,6 +931,96 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
       )}
     </>
   );
+
+  const shipmentCurrencySection = (idPrefix: string, collapsible = false) => {
+    const nonInr = (masters.currencies ?? []).filter((c) => c.name.toUpperCase() !== 'INR');
+    if (!nonInr.length) return null;
+    const overriddenCount = nonInr.filter((c) => {
+      const code = c.name.toUpperCase();
+      const defVal = c.rate_inr ? String(c.rate_inr) : '1';
+      return shipCurrencyRates[code] !== undefined && shipCurrencyRates[code] !== defVal;
+    }).length;
+    const isExpanded = !collapsible || currencyPanelOpen;
+
+    return (
+      <div className="sw-card-wrap" style={{ marginTop: 14, '--step-tone': '#2563eb', '--step-tone2': '#6366f1' } as React.CSSProperties}>
+        {collapsible ? (
+          <button
+            type="button"
+            className="sw-card-head"
+            aria-expanded={isExpanded}
+            onClick={() => setCurrencyPanelOpen((o) => !o)}
+          >
+            <span className="sw-icon-box" style={{ color: '#2563eb', background: '#2563eb1a', borderColor: '#2563eb44' }}>
+              <Coins size={18} />
+            </span>
+            <span className="sw-card-text">
+              <b>Update Currency Rates (₹ INR)</b>
+              <small>Set INR exchange rates for this shipment (pre-filled with common defaults)</small>
+            </span>
+            <span className={`sw-pill${overriddenCount ? ' part' : ''}`}>
+              <span className="sw-pill-dot" />
+              {overriddenCount ? `${overriddenCount} Custom` : 'Defaults'}
+            </span>
+            <span className="sw-chev">{isExpanded ? <ChevronUp size={18} /> : <ChevronDown size={18} />}</span>
+          </button>
+        ) : (
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, padding: '12px 16px 0' }}>
+            <span className="sw-po-badge" style={{ marginBottom: 0 }}>
+              Update Currency Rates (₹ INR per 1 unit)
+            </span>
+            <span className="sw-muted">
+              Pre-filled from common defaults. Edit here to set rates specific to this shipment.
+            </span>
+          </div>
+        )}
+        {isExpanded && (
+          <div className="sw-body">
+            <div className="sw-grid">
+              {nonInr.map((c) => {
+                const code = c.name.toUpperCase();
+                const defVal = c.rate_inr ? String(c.rate_inr) : '1';
+                const overridden = shipCurrencyRates[code] !== undefined && shipCurrencyRates[code] !== defVal;
+                const displayVal = shipCurrencyRates[code] ?? defVal;
+                return (
+                  <div key={code}>
+                    <label htmlFor={`${idPrefix}-${code}`}>
+                      {code} in ₹{' '}
+                      <span className="sw-muted" style={{ fontWeight: 400 }}>
+                        ({overridden ? `Custom · Default ₹${defVal}` : `Default ₹${defVal}`})
+                      </span>
+                    </label>
+                    <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                      <input
+                        id={`${idPrefix}-${code}`}
+                        type="number"
+                        min="0.0001"
+                        step="0.0001"
+                        className="sw-input"
+                        value={displayVal}
+                        onChange={(e) => setShipmentCurrencyRate(code, e.target.value)}
+                      />
+                      {overridden && (
+                        <button
+                          type="button"
+                          className="sw-link"
+                          style={{ marginTop: 0, whiteSpace: 'nowrap' }}
+                          onClick={() => setShipmentCurrencyRate(code, '')}
+                          title={`Reset ${code} to default ₹${defVal}`}
+                        >
+                          Reset
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  };
 
   const stateText = { done: 'Complete', part: 'In progress', none: 'Not started' };
 
@@ -1160,6 +1322,8 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
               </div>
             ))}
           </div>
+
+          {shipmentCurrencySection('ship-bottom-rate', true)}
 
           {/* Footer Action Bar */}
           <div className="sw-submit">

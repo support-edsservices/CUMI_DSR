@@ -2,7 +2,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 
 from config.db_config import get_connection
-from config.settings import MASTER_DB, REGISTER_TABLES
+from config.settings import DB_TABLES, MASTER_DB, REGISTER_TABLES
 from utils.auth_helper import get_current_user
 
 router = APIRouter(prefix="/api/analysis", tags=["Analysis"])
@@ -25,6 +25,11 @@ def analysis(_user: dict = Depends(get_current_user)):
                 sql += f" WHERE ShipmentNo IN (SELECT ShipmentNo FROM `{head}` WHERE isActive = 1)"
             cur.execute(sql)
             result[section] = cur.fetchall()
+        cur.execute(
+            f"SELECT ShipmentNo, CurrencyCode, RateINR FROM `{DB_TABLES['register_shipment_currency']}` "
+            f"WHERE ShipmentNo IN (SELECT ShipmentNo FROM `{head}` WHERE isActive = 1)"
+        )
+        result["ShipmentCurrencyRate"] = cur.fetchall()
         return result
     finally:
         conn.close()

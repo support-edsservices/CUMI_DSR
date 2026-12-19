@@ -8,6 +8,7 @@ import {
   Ship, ShoppingCart, TrainFront, Truck, Plane, Upload,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
+import { useCurrency } from '@/context/CurrencyContext';
 import { BASE_URL } from '@/data/ENUM';
 import type { MasterEntry } from '@/data/masterData';
 import { TABLES } from '../schema';
@@ -34,6 +35,7 @@ const amount = (n: number) => (n ? n.toLocaleString('en-IN', { minimumFractionDi
 
 export default function ShipmentDetailsPage() {
   const { fetchWithAuth } = useAuth();
+  const { currency, rateFor: globalRateFor, convertFromINR, formatFull } = useCurrency();
   const [list, setList] = useState<Row[]>([]);
   const [no, setNo] = useState('');
   const [data, setData] = useState<Data | null>(null);
@@ -95,9 +97,10 @@ export default function ShipmentDetailsPage() {
   ];
   const latest = steps.reduce((last, s, i) => (s.date ? i : last), -1);
 
-  // Charges are entered in ₹. USD needs a rate: from a USD purchase order, or typed in.
+  // Charges are entered in ₹. USD needs a rate: from a USD purchase order, CurrencyMaster, or typed in.
   const poRate = rows('PurchaseOrder').find((p) => p.POCurrency === 'USD' && num(p.ExchangeRate))?.ExchangeRate;
-  const rate = num(typedRate || poRate);
+  const targetCurrency = currency === 'INR' ? 'USD' : currency;
+  const rate = currency === 'INR' ? num(typedRate || poRate || globalRateFor('USD')) : globalRateFor(targetCurrency);
   const charges: [string, number][] = [
     ['Import Duty', total('BillOfEntry', 'DutyValue') || total('CHAAgent', 'ImportDutyCharges')],
     ['CFS/AAI Charges', total('CHAAgent', 'CFS_AAICharges')],
@@ -111,7 +114,7 @@ export default function ShipmentDetailsPage() {
     ['LC Charges', total('LetterOfCredit', 'LCOpeningCharges') + total('LetterOfCredit', 'AmendmentCharges')],
   ];
   const chargeTotal = charges.reduce((n, [, v]) => n + v, 0);
-  const usd = (n: number) => (rate ? amount(n / rate) : '—');
+  const usd = (n: number) => (rate ? (currency === 'INR' ? amount(n / rate) : formatFull(n, 2)) : '—');
 
   const unpaid = rows('PurchaseOrder').some((p) => !['Paid', 'Sample'].includes(p.PaymentStatus)) && !rows('BankDetails').some((b) => b.RemittanceDate);
   const documents = TABLES.flatMap((t) => rows(t.name).flatMap((r) =>
@@ -156,10 +159,12 @@ export default function ShipmentDetailsPage() {
       <h2>Import Charges Breakdown
         {tab !== 'Charges'
           ? <button type="button" className="sd-link" onClick={() => setTab('Charges')}>View Details →</button>
-          : <label className="sd-muted">₹ per USD <input type="number" min={0} step="0.01" value={typedRate || poRate || ''} onChange={(e) => setTypedRate(e.target.value)} /></label>}
+          : currency === 'INR'
+            ? <label className="sd-muted">₹ per USD <input type="number" min={0} step="0.01" value={typedRate || poRate || globalRateFor('USD') || ''} onChange={(e) => setTypedRate(e.target.value)} /></label>
+            : <span className="sd-muted">1 {currency} = ₹ {rate}</span>}
       </h2>
       <table>
-        <thead><tr><th>Charge Type</th><th>Amount (USD)</th><th>Amount (₹)</th></tr></thead>
+        <thead><tr><th>Charge Type</th><th>Amount ({targetCurrency})</th><th>Amount (₹)</th></tr></thead>
         <tbody>{charges.filter(([, v], i) => tab === 'Charges' || v > 0 || i < 5).map(([name, v]) => <tr key={name}><td>{name}</td><td>{usd(v)}</td><td>{amount(v)}</td></tr>)}</tbody>
         <tfoot><tr><td>Total Charges</td><td>{usd(chargeTotal)}</td><td>{amount(chargeTotal)}</td></tr></tfoot>
       </table>
@@ -182,15 +187,28 @@ export default function ShipmentDetailsPage() {
     .sort((a, b) => time(b[0]) - time(a[0]));
   const entry = `/shipment-register/entry?no=${encodeURIComponent(no)}`;
 
-  // PO and invoice values, kept per currency, with ₹ where a rate is known
-  const rateFor = (cur: string) => (cur === 'INR' ? 1 : num(rows('PurchaseOrder').find((p) => p.POCurrency === cur && num(p.ExchangeRate))?.ExchangeRate));
-  const money = (section: string, value: string, currency: string): [string, string] => {
+  // PO and invoice values, kept per currency, with converted value where a rate is known
+  const shipRates: Record<string, number> = {};
+  for (const sr of rows('ShipmentCurrencyRate')) {
+    const code = String(sr.CurrencyCode ?? '').trim().toUpperCase();
+    if (code && num(sr.RateINR) > 0) shipRates[code] = num(sr.RateINR);
+  }
+  const rateFor = (cur: string) => {
+    const upper = cur.trim().toUpperCase();
+    return upper === 'INR'
+      ? 1
+      : (num(rows('PurchaseOrder').find((p) => String(p.POCurrency ?? '').trim().toUpperCase() === upper && num(p.ExchangeRate))?.ExchangeRate)
+        || shipRates[upper]
+        || globalRateFor(upper));
+  };
+  const money = (section: string, value: string, currencyField: string): [string, string] => {
     const by = new Map<string, number>();
-    rows(section).forEach((r) => num(r[value]) && by.set(r[currency] || '?', (by.get(r[currency] || '?') ?? 0) + num(r[value])));
+    rows(section).forEach((r) => num(r[value]) && by.set(r[currencyField] || '?', (by.get(r[currencyField] || '?') ?? 0) + num(r[value])));
     if (!by.size) return ['—', 'Not entered'];
     const parts = Array.from(by);
     const known = parts.every(([c]) => rateFor(c));
-    return [parts.map(([c, v]) => `${c} ${whole(v)}`).join(' + '), known ? `₹ ${whole(parts.reduce((n, [c, v]) => n + v * rateFor(c), 0))}` : '₹ rate not entered'];
+    const totalINR = parts.reduce((n, [c, v]) => n + v * rateFor(c), 0);
+    return [parts.map(([c, v]) => `${c} ${whole(v)}`).join(' + '), known ? formatFull(totalINR) : '₹ rate not entered'];
   };
   const [poValue, poInr] = money('PurchaseOrder', 'TotalPOValue', 'POCurrency');
   const [ciValue, ciInr] = money('CommercialInvoice', 'CommercialInvoiceValue', 'CommercialInvoiceCurrency');
@@ -228,8 +246,8 @@ export default function ShipmentDetailsPage() {
   const tiles = [
     { label: 'PO Value', value: poValue, note: poInr, Ico: ShoppingCart, color: '#1a73e8' },
     { label: 'Invoice Value', value: ciValue, note: ciInr, Ico: FileText, color: '#1a73e8' },
-    { label: 'Duty Paid', value: duty ? `₹ ${whole(duty)}` : '—', note: !duty ? 'Not entered' : dutyPaid ? 'Paid' : 'Pending', Ico: Receipt, color: '#e8720c', tone: dutyPaid ? good : warn },
-    { label: 'Total Charges', value: chargeTotal ? `₹ ${whole(chargeTotal)}` : '—', note: chargeTotal ? 'Including duty' : 'Not entered', Ico: IndianRupee, color: '#0d9488' },
+    { label: 'Duty Paid', value: duty ? formatFull(duty) : '—', note: !duty ? 'Not entered' : dutyPaid ? 'Paid' : 'Pending', Ico: Receipt, color: '#e8720c', tone: dutyPaid ? good : warn },
+    { label: 'Total Charges', value: chargeTotal ? formatFull(chargeTotal) : '—', note: chargeTotal ? 'Including duty' : 'Not entered', Ico: IndianRupee, color: '#0d9488' },
     { label: 'Payment Due', value: due ? day(due) : '—', note: dueNote, Ico: CalendarDays, color: '#e5484d', tone: !unpaid ? good : dueIn !== null && dueIn < 0 ? bad : warn },
     { label: 'Delivery Status', value: delivery, note: eta ? `ETA ${eta}` : 'Add the ETA', Ico: Truck, color: '#1a73e8', valueTone: delivery === 'Delayed' ? bad : good },
   ];

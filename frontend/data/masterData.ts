@@ -18,6 +18,7 @@ export interface MasterEntry {
   id: number;
   name: string;
   code?: string;
+  rate_inr?: number;
   is_active: boolean | number;
   created_at?: string | null;
   updated_at?: string | null;

@@ -19,6 +19,17 @@ class MasterEntryInput(BaseModel):
     percentage: float | None = Field(default=None, gt=0, le=100)
     days: int | None = Field(default=None, ge=0, le=730)
     basis: str | None = Field(default=None, pattern="^(DELIVERY|PI|INVOICE|BL|BOE|NONE|TWOWAY)$")
+    rate_inr: float | None = Field(default=None, gt=0)
+
+
+class CurrencyRateItem(BaseModel):
+    id: int | None = None
+    name: str = Field(..., min_length=1, max_length=3)
+    rate_inr: float = Field(..., gt=0)
+
+
+class BulkCurrencyRatesInput(BaseModel):
+    rates: list[CurrencyRateItem] = Field(..., min_length=1)
 
 
 # backend/routes/master_routes.py  (replace only _save_rule)
@@ -93,6 +104,8 @@ def _serialize_row(row: dict[str, Any], has_code: bool) -> dict[str, Any]:
         item["percentage"] = float(row["Percentage"]) if row["Percentage"] is not None else None
         item["days"] = row["Days"]
         item["basis"] = row["Basis"]
+    if "RateINR" in row:
+        item["rate_inr"] = float(row["RateINR"]) if row["RateINR"] is not None else 1.0
     return item
 
 
@@ -171,8 +184,17 @@ def create_master_entry(
             )
         new_id = int(cursor.lastrowid)
         _save_rule(cursor, master_type, table, new_id, data)
+        if master_type == "currencies":
+            rate_val = 1.0 if name.upper() == "INR" else (data.rate_inr if data.rate_inr is not None else 1.0)
+            cursor.execute(f"UPDATE `{table}` SET RateINR = %s WHERE Id = %s", (rate_val, new_id))
         conn.commit()
-        return {"id": new_id, "name": name, **({"code": code or ""} if has_code else {}), "is_active": True}
+        return {
+            "id": new_id,
+            "name": name,
+            **({"code": code or ""} if has_code else {}),
+            **({"rate_inr": 1.0 if name.upper() == "INR" else (data.rate_inr or 1.0)} if master_type == "currencies" else {}),
+            "is_active": True,
+        }
     except mysql.connector.IntegrityError as exc:
         conn.rollback()
         raise HTTPException(status_code=409, detail="An entry with this name or code already exists") from exc
@@ -180,6 +202,47 @@ def create_master_entry(
         conn.rollback()
         logger.exception("Could not create %s entry", master_type)
         raise HTTPException(status_code=500, detail="Could not create master entry") from exc
+    finally:
+        if cursor is not None:
+            cursor.close()
+        conn.close()
+
+
+@router.put("/currencies/rates")
+def bulk_update_currency_rates(
+    payload: BulkCurrencyRatesInput,
+    user: dict[str, Any] = Depends(get_current_user),
+):
+    cfg = _master_cfg("currencies")
+    table = str(cfg["table"])
+    conn = _connection()
+    cursor = None
+    try:
+        cursor = conn.cursor(dictionary=True)
+        actor = _actor(user)
+        for item in payload.rates:
+            code = item.name.strip().upper()
+            if not code or len(code) > 3:
+                continue
+            rate_val = 1.0 if code == "INR" else float(item.rate_inr)
+            if item.id is not None:
+                cursor.execute(
+                    f"UPDATE `{table}` SET RateINR = %s WHERE Id = %s",
+                    (rate_val, item.id),
+                )
+            else:
+                cursor.execute(
+                    f"INSERT INTO `{table}` (Name, RateINR, CreatedBy) VALUES (%s, %s, %s) "
+                    f"ON DUPLICATE KEY UPDATE RateINR = VALUES(RateINR)",
+                    (code, rate_val, actor),
+                )
+        conn.commit()
+        cursor.execute(f"SELECT * FROM `{table}` WHERE IsActive = 1 ORDER BY Name ASC")
+        return [_serialize_row(r, False) for r in cursor.fetchall()]
+    except mysql.connector.Error as exc:
+        conn.rollback()
+        logger.exception("Could not bulk update currency rates")
+        raise HTTPException(status_code=500, detail="Could not update currency rates") from exc
     finally:
         if cursor is not None:
             cursor.close()
@@ -210,8 +273,16 @@ def update_master_entry(
             if cursor.fetchone() is None:
                 raise HTTPException(status_code=404, detail="Master entry not found")
         _save_rule(cursor, master_type, table, entry_id, data)
+        if master_type == "currencies" and data.rate_inr is not None:
+            rate_val = 1.0 if name.upper() == "INR" else float(data.rate_inr)
+            cursor.execute(f"UPDATE `{table}` SET RateINR = %s WHERE Id = %s", (rate_val, entry_id))
         conn.commit()
-        return {"id": entry_id, "name": name, **({"code": code or ""} if has_code else {})}
+        return {
+            "id": entry_id,
+            "name": name,
+            **({"code": code or ""} if has_code else {}),
+            **({"rate_inr": 1.0 if name.upper() == "INR" else data.rate_inr} if master_type == "currencies" and data.rate_inr is not None else {}),
+        }
     except HTTPException:
         conn.rollback()
         raise

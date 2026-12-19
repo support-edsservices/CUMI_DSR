@@ -34,6 +34,7 @@ export default function MasterEntryPage() {
   const [editingEntry, setEditingEntry] = useState<MasterEntry | null>(null);
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
+  const [rateInr, setRateInr] = useState('1');
   const [rule, setRule] = useState(EMPTY_RULE);
   const [searchTerm, setSearchTerm] = useState('');
   const [loading, setLoading] = useState(true);
@@ -66,6 +67,7 @@ export default function MasterEntryPage() {
     setEditingEntry(null);
     setName('');
     setCode('');
+    setRateInr('1');
     setRule(EMPTY_RULE);
     setSearchTerm('');
   }, [masterType]);
@@ -122,6 +124,7 @@ export default function MasterEntryPage() {
           body: JSON.stringify({
             name: name.trim(),
             ...(hasCode ? { code: code.trim() || null } : {}),
+            ...(masterType === 'currencies' ? { rate_inr: name.trim().toUpperCase() === 'INR' ? 1 : Number(rateInr) || 1 } : {}),
             ...(masterType === 'payment-terms' ? ruleBody(rule) : {}),
           }),
         },
@@ -130,7 +133,8 @@ export default function MasterEntryPage() {
       const savedName = name.trim();
       setName('');
       setCode('');
-    setRule(EMPTY_RULE);
+      setRateInr('1');
+      setRule(EMPTY_RULE);
       setEditingEntry(null);
       setNotice({ type: 'success', text: `${title} entry ${editingEntry ? 'updated' : 'added'}: ${savedName}.` });
       await loadEntries();
@@ -145,6 +149,7 @@ export default function MasterEntryPage() {
     setEditingEntry(entry);
     setName(entry.name);
     setCode(entry.code ?? '');
+    setRateInr(entry.name.toUpperCase() === 'INR' ? '1' : String(entry.rate_inr ?? 1));
     setRule(ruleFrom(entry));
     setNotice(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -154,6 +159,7 @@ export default function MasterEntryPage() {
     setEditingEntry(null);
     setName('');
     setCode('');
+    setRateInr('1');
     setRule(EMPTY_RULE);
   };
 
@@ -287,6 +293,25 @@ export default function MasterEntryPage() {
               readOnly={masterType === 'payment-terms'}
             />
           </div>
+          {masterType === 'currencies' && (
+            <div style={{ flex: '0 1 180px' }}>
+              <label htmlFor="master-rate-input" style={labelStyle}>
+                Rate in INR (₹ per 1 unit)
+              </label>
+              <input
+                id="master-rate-input"
+                type="number"
+                min="0.0001"
+                step="0.0001"
+                value={name.trim().toUpperCase() === 'INR' ? '1' : rateInr}
+                disabled={name.trim().toUpperCase() === 'INR'}
+                onChange={(e) => setRateInr(e.target.value)}
+                placeholder="e.g. 85.00"
+                style={inputStyle}
+                required
+              />
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="submit" disabled={saving || !name.trim()} style={{
               ...buttonStyle,
@@ -335,6 +360,7 @@ export default function MasterEntryPage() {
                 <tr style={{ borderBottom: '1px solid var(--border)', textAlign: 'left', color: 'var(--text-secondary)' }}>
                   {hasCode && <th style={thStyle}>Code</th>}
                   <th style={thStyle}>Name</th>
+                  {masterType === 'currencies' && <th style={thStyle}>Rate (₹ INR)</th>}
                   <th style={thStyle}>Status</th>
                   <th style={{ ...thStyle, textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -346,6 +372,9 @@ export default function MasterEntryPage() {
                     <tr key={entry.id} style={{ borderBottom: '1px solid var(--border)' }}>
                       {hasCode && <td style={tdStyle}>{entry.code || '—'}</td>}
                       <td style={{ ...tdStyle, fontWeight: 600, color: 'var(--text-primary)' }}>{entry.name}</td>
+                      {masterType === 'currencies' && (
+                        <td style={tdStyle}>₹ {entry.name.toUpperCase() === 'INR' ? '1' : (entry.rate_inr ?? 1)}</td>
+                      )}
                       <td style={tdStyle}>
                         <span style={{
                           padding: '2px 8px', borderRadius: 999, fontSize: 'var(--font-size-micro)', fontWeight: 600,

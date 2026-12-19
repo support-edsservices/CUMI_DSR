@@ -4,7 +4,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, HTTPException
 
 from config.db_config import get_connection
-from config.settings import MASTER_DB, MASTER_TABLES, REGISTER_TABLES
+from config.settings import DB_TABLES, MASTER_DB, MASTER_TABLES, REGISTER_TABLES
 from utils.auth_helper import get_current_user
 from utils.payment_terms import LABELS, due_date, from_master
 
@@ -31,6 +31,10 @@ def tracking(_user: dict = Depends(get_current_user)):
 
         shipments = {s["ShipmentNo"]: s for s in fetch(
             f"SELECT ShipmentNo, Category, Material, Status FROM `{t['Shipment']}` WHERE isActive = 1")}
+        scr_rates: dict[str, dict[str, float]] = {}
+        for sr in fetch(f"SELECT ShipmentNo, CurrencyCode, RateINR FROM `{DB_TABLES['register_shipment_currency']}`"):
+            if sr.get("RateINR") is not None and float(sr["RateINR"]) > 0:
+                scr_rates.setdefault(sr["ShipmentNo"], {})[str(sr["CurrencyCode"]).strip().upper()] = float(sr["RateINR"])
         pos = fetch(f"SELECT * FROM `{t['PurchaseOrder']}` ORDER BY Id")
         child = {}
         for name in ("ProformaInvoice", "CommercialInvoice", "Transport", "BillOfEntry", "BankDetails", "CHAAgent"):
@@ -38,6 +42,11 @@ def tracking(_user: dict = Depends(get_current_user)):
                 child.setdefault((name, row["ShipmentNo"]), []).append(row)
         terms = {r["Name"].strip().lower(): r for r in fetch(
             f"SELECT * FROM `{MASTER_TABLES['payment-terms']['table']}`")}
+        currency_rates = {
+            str(r["Name"]).strip().upper(): float(r["RateINR"])
+            for r in fetch(f"SELECT Name, RateINR FROM `{MASTER_TABLES['currencies']['table']}` WHERE IsActive = 1")
+            if r.get("RateINR") is not None
+        }
     finally:
         conn.close()
 
@@ -92,10 +101,12 @@ def tracking(_user: dict = Depends(get_current_user)):
         else:
             state = "PENDING"
 
-        currency = (p.get("POCurrency") or "").upper()
-        rate = 1 if currency == "INR" else p.get("ExchangeRate")
-        value = p.get("TotalPOValue")
         s = shipments[no]
+        ship_rates = scr_rates.get(no, {})
+
+        currency = (p.get("POCurrency") or "").upper()
+        rate = 1 if currency == "INR" else (p.get("ExchangeRate") or ship_rates.get(currency) or currency_rates.get(currency))
+        value = p.get("TotalPOValue")
 
         items.append({
             "shipmentNo": no, "poNumber": p.get("PONumber"),
