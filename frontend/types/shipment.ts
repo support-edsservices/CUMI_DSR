@@ -18,14 +18,6 @@ export type CreditDaysFrom =
   | 'Proforma Invoice Date';
 
 export type PaymentStatus = 'PAID' | 'NOT PAID' | 'PARTIAL' | 'ADVANCE' | '2 WAY' | 'SR DATE';
-export const PAYMENT_STATUSES: readonly PaymentStatus[] = [
-  'PAID',
-  'NOT PAID',
-  'ADVANCE',
-  '2 WAY',
-  'PARTIAL',
-  'SR DATE',
-];
 export type DocumentStatus = 'Provided' | 'Not Provided';
 export type MaterialStatus =
   | 'Pending Shipment'

@@ -47,15 +47,4 @@ export enum ROUTES {
   HOME = "/",
   LOGIN = "/login",
   SIGNUP = "/signup",
-  DASHBOARD = "/",
-  ADMIN_USERS = "/admin/users",
-  SHIPMENTS = "/shipments",
-  SHIPMENT_ENTRY = "/shipments/entry",
-}
-
-export enum METER_STATUS {
-  ONLINE = "Online",
-  OFFLINE = "Offline",
-  COMM_LOST = "Comm. Lost",
-  MAINTENANCE = "Maintenance",
 }

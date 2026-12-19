@@ -16,17 +16,78 @@ const API = `${BASE_URL}/api/register`;
 const dmy = (v: unknown) => String(v ?? '').replace(/(\d{4})-(\d{2})-(\d{2})/g, '$3/$2/$1');
 const val = (it: Item, k: string) => dmy(it[k]) || '-';
 
-const COLUMNS: [string, string][] = [
-  ['Shipment no', 'ShipmentNo'],
-  ['Supplier', 'VendorName'],
-  ['PO no', 'PONumbers'],
-  ['Invoice no', 'InvoiceNos'],
-  ['Mode', 'ShipmentMode'],
-  ['BL / MAWB no', 'BLNos'],
-  ['Value (₹)', 'ValueINR'],
-  ['Payment status', 'PaymentStatuses'],
-  ['Status', 'Status'],
+// [group, label, key] - one column per field; same group collapses into one header cell.
+const COLUMNS: [string, string, string][] = [
+  ['Shipment', 'Shipment no', 'ShipmentNo'],
+  ['Shipment', 'Category', 'Category'],
+  ['Shipment', 'Division', 'Div'],
+  ['Shipment', 'Material', 'Material'],
+  ['Shipment', 'Status', 'Status'],
+
+  ['Purchase Order', 'Vendor code', 'VendorCode'],
+  ['Purchase Order', 'Vendor name', 'VendorName'],
+  ['Purchase Order', 'Country of origin', 'Country'],
+  ['Purchase Order', 'PO no', 'PONumbers'],
+  ['Purchase Order', 'PO date', 'PODates'],
+  ['Purchase Order', 'PO value', 'POValues'],
+  ['Purchase Order', 'PO currency', 'POCurrencies'],
+  ['Purchase Order', 'Inco terms', 'IncoTerms'],
+  ['Purchase Order', 'Payment terms', 'PaymentTerms'],
+  ['Purchase Order', 'Payment status', 'PaymentStatuses'],
+  ['Purchase Order', 'ETD', 'ETDs'],
+  ['Purchase Order', 'ETA', 'ETAs'],
+
+  ['Proforma Invoice', 'PI no', 'ProformaInvoiceNos'],
+  ['Proforma Invoice', 'PI date', 'ProformaInvoiceDates'],
+
+  ['Commercial Invoice & Payment Due', 'Invoice no', 'InvoiceNos'],
+  ['Commercial Invoice & Payment Due', 'Invoice date', 'InvoiceDates'],
+  ['Commercial Invoice & Payment Due', 'Invoice value', 'InvoiceValues'],
+  ['Commercial Invoice & Payment Due', 'Due date', 'DueDate'],
+  ['Commercial Invoice & Payment Due', 'Due days', 'DueDaysList'],
+
+  ['Transport', 'Mode', 'ShipmentMode'],
+  ['Transport', 'Freight forwarder', 'FreightForwarderName'],
+  ['Transport', 'Vessel / flight', 'VesselFlightName'],
+  ['Transport', 'Port of dispatch', 'PortOfDispatch'],
+  ['Transport', 'Port of delivery', 'PortOfDelivery'],
+  ['Transport', 'BL / MAWB no', 'BLNos'],
+  ['Transport', 'BL / MAWB date', 'BLDates'],
+
+  ['Bill of Entry', 'BOE no', 'BOENos'],
+  ['Bill of Entry', 'BOE date', 'BOEDates'],
+  ['Bill of Entry', 'Duty type', 'DutyTypes'],
+  ['Bill of Entry', 'Duty value', 'DutyValues'],
+  ['Bill of Entry', 'Duty paid date', 'DutyPaidDates'],
+
+  ['CHA Agent', 'CHA name', 'CHAName'],
+  ['CHA Agent', 'Total charges', 'CHATotalCharges'],
+
+  ['Bank Details', 'Remittance no', 'RemittanceNos'],
+  ['Bank Details', 'Remittance date', 'RemittanceDates'],
+  ['Bank Details', 'Remittance value', 'RemittanceValues'],
+
+  ['GRN & Documents', 'GRN no', 'GRNNumbers'],
+  ['GRN & Documents', 'GRN date', 'GRNDates'],
+  ['GRN & Documents', 'Cargo clearance date', 'CargoClearanceDates'],
+
+  ['LC', 'LC request date', 'LCRequestDates'],
+  ['LC', 'LC release date', 'LCReleaseDates'],
+
+  ['Freight', 'Import freight charges', 'FreightCharges'],
+  ['EPCG', 'EPCG no', 'EPCGNos'],
+  ['Scrip Details', 'Scrip no', 'ScripNos'],
+
+  ['Value', 'Value (₹)', 'ValueINR'],
 ];
+
+// Consecutive columns that share a group become one spanning header cell.
+const GROUPS: { group: string; span: number }[] = COLUMNS.reduce<{ group: string; span: number }[]>((acc, [group]) => {
+  const last = acc[acc.length - 1];
+  if (last && last.group === group) last.span += 1;
+  else acc.push({ group, span: 1 });
+  return acc;
+}, []);
 
 const has = (it: Item, keys: string[], q: string) =>
   !q || keys.some((k) => dmy(it[k]).toLowerCase().includes(q.trim().toLowerCase()));
@@ -86,7 +147,7 @@ export default function ShipmentHistoryPage() {
   const found = items.filter(
     (it) =>
       has(it, Object.keys(it), search) &&
-      COLUMNS.every(([, key], i) => has(it, [key], filters[i] ?? '')) &&
+      COLUMNS.every(([, , key], i) => has(it, [key], filters[i] ?? '')) &&
       (!mode || String(it.ShipmentMode ?? '').split(', ').includes(mode)) &&
       (!status || it.Status === status) &&
       (!from || String(it.FirstPODate ?? '') >= from) &&
@@ -164,9 +225,15 @@ export default function ShipmentHistoryPage() {
       <div className="sh-scroll" ref={tableBox}>
         <table>
           <thead>
+            <tr className="sh-group-row">
+              {GROUPS.map(({ group, span }, i) => (
+                <th key={`${group}-${i}`} colSpan={span}>{group}</th>
+              ))}
+              <th rowSpan={2} className="sh-pin-right">Actions</th>
+            </tr>
             <tr>
-              {COLUMNS.map(([label, key], i) => (
-                <th key={key}>
+              {COLUMNS.map(([, label, key], i) => (
+                <th key={key} className={key === 'ShipmentNo' ? 'sh-pin-left' : undefined}>
                   <span className="sh-th-label">{key === 'ValueINR' ? `Value (${symbol.trim()})` : label}</span>
                   <input
                     aria-label={`Filter ${label}`}
@@ -182,18 +249,15 @@ export default function ShipmentHistoryPage() {
                   />
                 </th>
               ))}
-              <th>
-                <span className="sh-th-label">Actions</span>
-              </th>
             </tr>
           </thead>
           <tbody>
             {found.map((it) => (
               <tr key={String(it.ShipmentNo)}>
-                {COLUMNS.map(([, key]) => (
-                  <td key={key}>{cell(it, key)}</td>
+                {COLUMNS.map(([, , key]) => (
+                  <td key={key} className={key === 'ShipmentNo' ? 'sh-pin-left' : undefined}>{cell(it, key)}</td>
                 ))}
-                <td>
+                <td className="sh-pin-right">
                   <div className="sh-actions">
                     <button type="button" className="sh-btn" onClick={() => setViewing(it)}>
                       <Eye size={15} /> View
@@ -414,10 +478,28 @@ const CSS = `
   border-bottom: 0;
 }
 
-/* Theme-adaptive Table Header */
-.sh thead th {
+/* Theme-adaptive Table Header - two rows: section group, then field + filter */
+.sh-group-row th {
   position: sticky;
   top: 0;
+  z-index: 3;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  background: var(--th-bg-solid);
+  border-bottom: 1px solid var(--th-accent);
+  font-size: var(--font-size-tiny);
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--th-text);
+  white-space: nowrap;
+  text-align: left;
+}
+
+.sh thead tr:last-child th {
+  position: sticky;
+  top: 34px;
   z-index: 2;
   vertical-align: top;
   background: var(--th-bg);
@@ -448,26 +530,21 @@ const CSS = `
   box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-/* Sticky First & Last Columns */
-.sh td:first-child,
-.sh th:first-child {
+/* Shipment no (left) and Actions (right) stay put while the rest scrolls horizontally */
+.sh-pin-left {
   position: sticky;
   left: 0;
   z-index: 1;
 }
-
-.sh td:last-child,
-.sh th:last-child {
+.sh-pin-right {
   position: sticky;
   right: 0;
   z-index: 1;
   min-width: 125px;
 }
-
-.sh thead th:first-child,
-.sh thead th:last-child {
-  z-index: 3;
-  background: var(--th-bg);
+.sh thead th.sh-pin-left,
+.sh thead th.sh-pin-right {
+  z-index: 4;
 }
 
 .sh-empty {
@@ -602,15 +679,9 @@ const CSS = `
   .sh-drawer {
     width: 90%;
   }
-  .sh td:first-child,
-  .sh th:first-child,
-  .sh td:last-child,
-  .sh th:last-child {
+  .sh-pin-left,
+  .sh-pin-right {
     position: static;
-  }
-  .sh thead th:first-child,
-  .sh thead th:last-child {
-    position: sticky;
   }
 }
 

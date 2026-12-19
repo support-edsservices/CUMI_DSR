@@ -21,7 +21,9 @@ import {
   Ship,
   Briefcase,
   Package,
-  TrendingUp
+  TrendingUp,
+  Search,
+  Award
 } from 'lucide-react';
 
 export interface NavChild {
@@ -56,6 +58,8 @@ export const navSections: NavSection[] = [
     title: 'Cost Analytics',
     items: [
       { label: 'Cost Analysis', href: '/analysis', icon: TrendingUp },
+      // { label: 'Duty Benefits', href: '/shipment-register/duty-benefits', icon: Award },
+      // { label: 'CHA Performance', href: '/shipment-register/cha-performance', icon: UserCheck },
     ],
   },
   {
@@ -76,6 +80,7 @@ export const navSections: NavSection[] = [
     items: [
       { label: 'New Entry', href: '/shipment-register/entry', icon: FilePlus2 },
       { label: 'History', href: '/shipment-register/history', icon: History },
+      // { label: 'Shipment Details', href: '/shipment-register/details', icon: Search },
       {
         label: 'Master Data',
         icon: Database,
