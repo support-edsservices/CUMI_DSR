@@ -1367,7 +1367,7 @@ const CSS = `
   font-family: var(--font-family, inherit);
   --ac: var(--accent-blue, #2563eb);
   --ac-soft: rgba(37, 99, 235, 0.12);
-  --ln: var(--border-color, #d6dfee);
+  --ln: var(--border, #d6dfee);
   --surface: var(--bg-secondary, #f4f7ff);
   --card: var(--bg-card, #ffffff);
   --text: var(--text-primary, #0f1c3f);
@@ -1816,4 +1816,25 @@ const CSS = `
 @container swbody (max-width: 760px) { .sw-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container swbody (max-width: 340px) { .sw-line { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .sw { padding: 10px; } }
+
+[data-theme="dark"] .sw {
+  --ln: rgba(148, 163, 184, 0.16);
+}
+[data-theme="dark"] .sw-hero,
+[data-theme="dark"] .sw-dialog,
+[data-theme="dark"] .sw-dialog-body section,
+[data-theme="dark"] .sw-dialog-body .sw-po-group,
+[data-theme="dark"] .sw-po-group,
+[data-theme="dark"] .sw-card-wrap,
+[data-theme="dark"] .sw-tile,
+[data-theme="dark"] .sw-card-head {
+  border-color: transparent;
+}
+[data-theme="dark"] .sw-dialog-body section {
+  border-top: 3px solid var(--step-tone, #2563eb);
+}
+[data-theme="dark"] .sw-tile,
+[data-theme="dark"] .sw-card-wrap .sw-card-head {
+  border-left: 4px solid var(--step-tone, #2563eb);
+}
 `;
