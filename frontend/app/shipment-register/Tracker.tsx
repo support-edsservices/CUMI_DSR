@@ -36,7 +36,7 @@ export default function Tracker({ status, mode, notes }: { status?: string; mode
 }
 
 const CSS = `
-.trk{background:var(--bg-secondary,#e4ebf5);border:1px solid var(--border,#d5dbe8);border-radius:12px;padding:16px 8px;margin-bottom:18px}
+.trk{background:var(--bg-secondary,#e4ebf5);border:1px solid var(--border,#d5dbe8);border-radius:12px;padding:10px 8px;margin-bottom:18px}
 .trk-top{display:flex;justify-content:space-between;padding:0 12px;color:var(--accent-blue,#1565e0)}
 .trk-track{position:relative;height:40px;margin:6px 10% 0}
 .trk-line{position:absolute;left:0;right:0;bottom:2px;height:4px;border-radius:4px;background:var(--border,#d5dbe8)}

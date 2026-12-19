@@ -259,7 +259,7 @@ const CSS = `
 .lc select{font:inherit;padding:6px 8px;border-radius:7px;border:1px solid var(--border,#d5dbe8);background:var(--bg-card,#fff);color:inherit;max-width:100%}
 .lc button{font:inherit;color:inherit;cursor:pointer}
 .lc .done{--c:#0f9d58}.lc .partial{--c:#d98200}.lc .todo{--c:#d92d20}.lc .unused{--c:#8a94a8}
-.lc-card{background:var(--bg-card,#fff);border:1px solid var(--border,#d5dbe8);border-radius:16px;padding:12px 16px;margin-top:6px}
+.lc-card{background:var(--bg-card,#fff);border:1px solid var(--border,#d5dbe8);border-radius:16px;padding:8px 16px;margin-top:6px}
 .lc-wheel{position:relative;width:min(100%,56vh,480px);aspect-ratio:1;margin:0 auto}
 .lc-wheel::before{content:'';position:absolute;inset:8%;border-radius:50%;border:2px dashed var(--border,#c5cde0)}
 .lc-node{position:absolute;left:var(--x);top:var(--y);width:18%;transform:translate(-50%,-24px);display:flex;flex-direction:column;align-items:center;gap:4px;padding:0;border:0;background:none}
