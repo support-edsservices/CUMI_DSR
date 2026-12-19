@@ -140,7 +140,7 @@ export default function LifeCyclePage() {
         <h1>Import life cycle</h1>
         <label>Shipment{' '}
           <select value={no} onChange={(e) => setNo(e.target.value)}>
-            {list.map((s) => <option key={s.ShipmentNo} value={s.ShipmentNo}>{s.ShipmentNo} – {s.Supplier || 'No supplier'}</option>)}
+            {list.map((s) => <option key={s.ShipmentNo} value={s.ShipmentNo}>{s.ShipmentNo} – {s.VendorName || 'No vendor'}</option>)}
           </select>
         </label>
       </header>
@@ -161,7 +161,7 @@ export default function LifeCyclePage() {
                 <div className="lc-donut" style={{ background: `conic-gradient(#0f9d58 ${percent}%, var(--border,#d5dbe8) 0)` }}>
                   <div><b>{percent}%</b><small>{done} of {required.length} steps</small></div>
                 </div>
-                <strong>{head.Supplier || 'No supplier'}</strong>
+                <strong>{data.PurchaseOrder?.[0]?.VendorName || 'No vendor'}</strong>
                 <small>{head.Material || 'No material'}</small>
                 {next && <button type="button" onClick={() => setOpen(next.table.name)}>Next: {next.table.title}</button>}
               </div>

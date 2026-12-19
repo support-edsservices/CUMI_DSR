@@ -163,7 +163,7 @@ export default function ShipmentDetailsPage() {
 
   const info: [string, string][][] = [
     [['Shipment No.', no], ['Category', head.Category], ['Div', head.Div], ['PO Number', all('PurchaseOrder', 'PONumber')], ['PO Date', date('PurchaseOrder', 'POCreatedDate')],
-      ['Vendor', all('PurchaseOrder', 'VendorName') || head.Supplier], ['Country of Origin', all('PurchaseOrder', 'CountryOfOrigin')], ['PO Currency', all('PurchaseOrder', 'POCurrency')], ['Payment Terms', all('PurchaseOrder', 'PaymentTerms')]],
+      ['Vendor', all('PurchaseOrder', 'VendorName')], ['Country of Origin', all('PurchaseOrder', 'CountryOfOrigin')], ['PO Currency', all('PurchaseOrder', 'POCurrency')], ['Payment Terms', all('PurchaseOrder', 'PaymentTerms')]],
     [['Inco Terms', all('PurchaseOrder', 'IncoTerms').includes('/') ? 'See Documents' : all('PurchaseOrder', 'IncoTerms')], ['Vessel / Flight', all('Transport', 'VesselFlightName')], ['Port of Origin', all('Transport', 'PortOfDispatch')], ['Port of Delivery', all('Transport', 'PortOfDelivery')],
       ['Shipment Mode', mode], ['Freight Forwarder', all('Transport', 'FreightForwarderName')], ['BL No.', blNo], ['BL Date', blDate]],
   ];
@@ -217,7 +217,7 @@ export default function ShipmentDetailsPage() {
     setMiss(false);
     if (!q) return;
     const has = (v: unknown) => (exact ? String(v ?? '').toLowerCase() === q : String(v ?? '').toLowerCase().includes(q));
-    const match = list.find((x) => [x.ShipmentNo, x.Supplier, x.VendorName, x.PONumbers].some(has));
+    const match = list.find((x) => [x.ShipmentNo, x.VendorName, x.PONumbers].some(has));
     if (match) setNo(match.ShipmentNo);
     else if (!exact) setMiss(true);
   };
@@ -253,14 +253,14 @@ export default function ShipmentDetailsPage() {
             <Link href="/">Dashboard</Link><ChevronRight size={13} /><Link href="/shipment-register/history">Shipments</Link><ChevronRight size={13} />{no}
             <span className="sd-chip">{status === 'Arrived' ? 'Completed' : 'In Progress'}</span>
           </p>
-          <h1 className="sd-sub"><b>{head.Category || '—'}</b> | Div : {head.Div || '—'} | Vendor : {all('PurchaseOrder', 'VendorName') || head.Supplier || '—'}</h1>
+          <h1 className="sd-sub"><b>{head.Category || '—'}</b> | Div : {head.Div || '—'} | Vendor : {all('PurchaseOrder', 'VendorName') || '—'}</h1>
         </div>
 
         <div className="sd-search">
           <Search size={16} />
           <input list="sd-list" placeholder="Search Shipment ID, Vendor or PO Number" aria-label="Search shipments" aria-invalid={miss}
             onChange={(e) => find(e.target.value, true)} onKeyDown={(e) => e.key === 'Enter' && find(e.currentTarget.value, false)} />
-          <datalist id="sd-list">{list.map((x) => <option key={x.ShipmentNo} value={x.ShipmentNo}>{x.Supplier} {x.PONumbers}</option>)}</datalist>
+          <datalist id="sd-list">{list.map((x) => <option key={x.ShipmentNo} value={x.ShipmentNo}>{x.VendorName} {x.PONumbers}</option>)}</datalist>
           {miss && <small role="alert">No shipment found</small>}
         </div>
 

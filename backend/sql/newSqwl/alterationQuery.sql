@@ -231,3 +231,13 @@ GO
 ALTER TABLE Shipment
     ADD COLUMN Supplier VARCHAR(200) NULL AFTER `Div`,
     ADD COLUMN Material VARCHAR(200) NULL AFTER Supplier;
+
+-- Supplier duplicated the vendor already captured on PurchaseOrder (VendorName / VendorCode); drop it.
+ALTER TABLE Shipment
+    DROP COLUMN Supplier;
+
+-- The Suppliers master list (used only for the field above in the Import Register entry form)
+-- is no longer referenced there. Kept table name for reference: SupplierMaster.
+-- Note: the separate legacy Shipments module still has its own unrelated `suppliers` table
+-- (plain supplier docs-folder lookup) - this does NOT touch that table.
+DROP TABLE IF EXISTS SupplierMaster;

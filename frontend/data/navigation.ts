@@ -20,7 +20,6 @@ import {
   Truck,
   Ship,
   Briefcase,
-  Factory,
   Package,
   TrendingUp
 } from 'lucide-react';
@@ -53,19 +52,19 @@ export const navSections: NavSection[] = [
       { label: 'Dashboard', href: '/', icon: LayoutDashboard },
     ],
   },
-  
-  {
-    title: 'Lifecycle Management',
-    items: [
-      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
-    ],
-  },
   {
     title: 'Cost Analytics',
     items: [
       { label: 'Cost Analysis', href: '/analysis', icon: TrendingUp },
     ],
   },
+  {
+    title: 'Lifecycle Management',
+    items: [
+      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
+    ],
+  },
+  
   {
     title: 'Alerts & Notifications',
     items: [
@@ -91,7 +90,6 @@ export const navSections: NavSection[] = [
           { label: 'Freight Forwarders', href: '/masters/freight-forwarders', icon: Truck },
           { label: 'Vessels / Flights', href: '/masters/vessels', icon: Ship },
           { label: 'CHA Agents', href: '/masters/cha-agents', icon: Briefcase },
-          { label: 'Suppliers', href: '/masters/suppliers', icon: Factory },
           { label: 'Materials', href: '/masters/materials', icon: Package },
         ],
       },

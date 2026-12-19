@@ -30,7 +30,7 @@ def tracking(_user: dict = Depends(get_current_user)):
             return cur.fetchall()
 
         shipments = {s["ShipmentNo"]: s for s in fetch(
-            f"SELECT ShipmentNo, Category, Supplier, Material, Status FROM `{t['Shipment']}` WHERE isActive = 1")}
+            f"SELECT ShipmentNo, Category, Material, Status FROM `{t['Shipment']}` WHERE isActive = 1")}
         pos = fetch(f"SELECT * FROM `{t['PurchaseOrder']}` ORDER BY Id")
         child = {}
         for name in ("ProformaInvoice", "CommercialInvoice", "Transport", "BillOfEntry", "BankDetails", "CHAAgent"):
@@ -99,7 +99,7 @@ def tracking(_user: dict = Depends(get_current_user)):
 
         items.append({
             "shipmentNo": no, "poNumber": p.get("PONumber"),
-            "supplier": p.get("VendorName") or s.get("Supplier"),
+            "supplier": p.get("VendorName"),
             "material": s.get("Material"), "materialId": s.get("Category"), "status": s.get("Status"),
             "country": p.get("CountryOfOrigin"), "poDate": p.get("POCreatedDate"),
             "cha": text("CHAAgent", "CHAAgentName"),

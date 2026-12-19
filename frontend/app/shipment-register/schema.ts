@@ -28,7 +28,7 @@ const YN = 's=YES,NO';
 export const TABLES: Table[] = [
   t('Shipment', 'Shipment', [
     'ShipmentNo:Shipment no|Category:Category:s=Alumina,Non Alumina|Div:Division|Status:Status:s=Pending Shipment,In Transit,At Port,Customs Clearance,Arrived',
-    'Supplier:Supplier|Material:Material',
+    'Material:Material',
   ]),
   t('PurchaseOrder', 'Purchase order', [
     'PONumber:PO number|POCreatedDate:PO created date:d|POAuthDate:PO authorised date:d',

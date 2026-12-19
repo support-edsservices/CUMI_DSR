@@ -44,7 +44,6 @@ const CHILD_TABLES = new Set(TABLES.map((x) => x.name).filter((n) => n !== 'Ship
 
 const FIELD_MASTER_MAP: Partial<Record<string, MasterType>> = {
   Div: 'divisions',
-  Supplier: 'suppliers',
   Material: 'materials',
   VendorName: 'vendors',
   CountryOfOrigin: 'countries',
@@ -72,7 +71,7 @@ const CODE_FIELD_FOR_MASTER: Partial<Record<string, string>> = {
 const STEP_META: Record<string, { icon: React.ReactNode; desc: string; tone: string; tone2: string }> = {
   Shipment: {
     icon: <Ship size={20} />,
-    desc: 'General cargo details, division, supplier',
+    desc: 'General cargo details, division',
     tone: '#2563eb',
     tone2: '#38bdf8',
   },
