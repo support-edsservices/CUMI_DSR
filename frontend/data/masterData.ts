@@ -21,9 +21,10 @@ export interface MasterEntry {
   is_active: boolean | number;
   created_at?: string | null;
   updated_at?: string | null;
-  payment_type?: string;
-  credit_days?: number | null;
-  credit_basis?: string | null;
+  // Payment Terms only: the rule used to auto-fill due dates (see app/shipment-register/paymentDue.ts).
+  basis?: string | null;
+  days?: number | null;
+  percentage?: number | null;
 }
 
 export const MASTER_LABELS: Record<MasterType, string> = {

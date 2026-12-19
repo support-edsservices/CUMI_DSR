@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
+import type { MasterEntry } from '@/data/masterData';
 import { TABLES } from '../schema';
+import { computeDueDate, ruleFromMaster } from '../paymentDue';
 
 type Row = Record<string, any>;
 type Data = Record<string, Row[]>;
@@ -39,6 +41,7 @@ export default function ShipmentDetailsPage() {
   const [error, setError] = useState('');
   const [typedRate, setTypedRate] = useState('');
   const [miss, setMiss] = useState(false);
+  const [paymentTerms, setPaymentTerms] = useState<MasterEntry[]>([]);
 
   const get = async (url: string) => {
     const res = await fetchWithAuth(url);
@@ -51,6 +54,9 @@ export default function ShipmentDetailsPage() {
     get(API).then((r) => r.json())
       .then((rows: Row[]) => { setList(rows); setNo(asked || rows[0]?.ShipmentNo || ''); })
       .catch(() => setError('Could not load shipments. Reload the page to try again.'));
+    get(`${BASE_URL}/api/masters/payment-terms`).then((r) => r.json())
+      .then((entries: MasterEntry[]) => setPaymentTerms(entries))
+      .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -191,7 +197,24 @@ export default function ShipmentDetailsPage() {
 
   const today = new Date().setHours(0, 0, 0, 0);
   const daysTo = (d: string) => Math.round((time(d) - today) / 864e5);
-  const due = rows('CommercialInvoice').map((r) => String(r.DueDateOfPayment ?? '').slice(0, 10)).filter(Boolean).sort()[0];
+
+  // Due date per invoice, from its PO's Payment Terms - same rule the dashboard/alerts use.
+  const dueDateFor = (ci: Row) => {
+    const po = rows('PurchaseOrder').find((p) => p.PONumber === ci.PO_No) ?? rows('PurchaseOrder')[0];
+    const term = (po?.PaymentTerms ?? '').trim();
+    const master = paymentTerms.find((e) => e.name.trim().toLowerCase() === term.toLowerCase());
+    const rule = ruleFromMaster(master, term);
+    const byPO = (name: string) => rows(name).find((r) => r.PO_No === ci.PO_No) ?? rows(name)[0];
+    const bl = byPO('Transport');
+    return computeDueDate(rule, {
+      delivery: po?.DeliveryDateETD || po?.ExpectedDateETA,
+      pi: byPO('ProformaInvoice')?.ProformaInvoiceDate,
+      invoice: ci.CommercialInvoiceDate,
+      bl: bl?.BLDate || bl?.BL_MAWBDate,
+      boe: byPO('BillOfEntry')?.BOEDate,
+    });
+  };
+  const due = rows('CommercialInvoice').map(dueDateFor).filter(Boolean).sort()[0] as string | undefined;
   const dueIn = due ? daysTo(day(due)) : null;
   const dueNote = !unpaid ? 'Paid' : dueIn === null ? 'No due date' : dueIn < 0 ? `Overdue by ${-dueIn} days` : `In ${dueIn} Days`;
   const eta = date('PurchaseOrder', 'ExpectedDateETA');

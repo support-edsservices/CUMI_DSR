@@ -1,7 +1,7 @@
 // File: frontend/app/shipment-register/ShipmentWizard.tsx
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -37,6 +37,7 @@ import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import type { MasterEntry, MasterType } from '@/data/masterData';
 import Tracker from './Tracker';
+import { computeDueDate, ruleFromMaster } from './paymentDue';
 import { TABLES, type Field, type FormData, type Row, type Table } from './schema';
 
 const API = `${BASE_URL}/api/register`;
@@ -298,6 +299,54 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shipmentNo]);
+
+  // Auto-fill each Commercial Invoice row's Due days / Payment due date from the PO's Payment
+  // Terms (same rule the dashboard and alerts use - see paymentDue.ts). Only touches a field
+  // while it is still blank or still holds what we last auto-filled, so a manual edit sticks.
+  const autoDueRef = useRef<Record<number, { days: string; date: string }>>({});
+  useEffect(() => {
+    const ciRows = data.CommercialInvoice ?? [];
+    if (!ciRows.length) return;
+    const poRows = data.PurchaseOrder ?? [];
+    const terms = masters['payment-terms'] ?? [];
+    const findByPO = (rows: Row[] | undefined, poIdx: number) =>
+      (rows ?? []).find((r) => Number(r.POIndex ?? 0) === poIdx);
+
+    let changed = false;
+    const nextRows = ciRows.map((row, idx) => {
+      const poIdx = Number(row.POIndex ?? 0);
+      const po = poRows[poIdx];
+      const term = (po?.PaymentTerms ?? '').trim();
+      if (!term) return row;
+      const master = terms.find((e) => e.name.trim().toLowerCase() === term.toLowerCase());
+      const rule = ruleFromMaster(master, term);
+      const bl = findByPO(data.Transport, poIdx);
+      const boe = findByPO(data.BillOfEntry, poIdx);
+      const pi = findByPO(data.ProformaInvoice, poIdx);
+      const dueDate = computeDueDate(rule, {
+        delivery: po?.DeliveryDateETD || po?.ExpectedDateETA,
+        pi: pi?.ProformaInvoiceDate,
+        invoice: row.CommercialInvoiceDate,
+        bl: bl?.BLDate || bl?.BL_MAWBDate,
+        boe: boe?.BOEDate,
+      });
+      const dueDays = rule.category === 'NET_DAYS' && rule.days != null ? String(rule.days) : '';
+
+      const prev = autoDueRef.current[idx];
+      const dateFree = !row.DueDateOfPayment || row.DueDateOfPayment === prev?.date;
+      const daysFree = !row.DueDays || row.DueDays === prev?.days;
+
+      let next = row;
+      if (dueDate && dateFree && row.DueDateOfPayment !== dueDate) next = { ...next, DueDateOfPayment: dueDate };
+      if (dueDays && daysFree && row.DueDays !== dueDays) next = { ...next, DueDays: dueDays };
+      if (next !== row) {
+        changed = true;
+        autoDueRef.current[idx] = { days: next.DueDays ?? '', date: next.DueDateOfPayment ?? '' };
+      }
+      return next;
+    });
+    if (changed) setData((d) => ({ ...d, CommercialInvoice: nextRows }));
+  }, [data.PurchaseOrder, data.CommercialInvoice, data.Transport, data.BillOfEntry, data.ProformaInvoice, masters]);
 
   const rowsOf = (name: string): Row[] => (data[name]?.length ? data[name] : [{}]);
   const setValue = (name: string, i: number, key: string, value: string) => {
