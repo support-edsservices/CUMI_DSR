@@ -9,7 +9,6 @@ from config.db_config import get_connection
 from config.settings import MASTER_DB, CORS_ORIGINS
 from routes.auth_routes import router as auth_router
 from routes.master_routes import router as master_router
-from routes.shipment_routes import router as shipment_router
 from routes.register_routes import router as register_router
 from routes.tracking_routes import router as tracking_router
 from routes.alert_routes import router as alert_router
@@ -57,7 +56,6 @@ app.add_middleware(
 # Include Authentication Router
 app.include_router(auth_router)
 app.include_router(master_router)
-app.include_router(shipment_router)
 app.include_router(register_router)
 app.include_router(tracking_router)
 app.include_router(alert_router) 

@@ -238,6 +238,26 @@ ALTER TABLE Shipment
 
 -- The Suppliers master list (used only for the field above in the Import Register entry form)
 -- is no longer referenced there. Kept table name for reference: SupplierMaster.
--- Note: the separate legacy Shipments module still has its own unrelated `suppliers` table
--- (plain supplier docs-folder lookup) - this does NOT touch that table.
 DROP TABLE IF EXISTS SupplierMaster;
+
+-- The old pre-Import-Register "Shipments" module (its own entry form, routes and tables) is
+-- dead: no page links to it anymore and Alerts / Cost Analysis / the dashboard all run on the
+-- Import Register (Shipment/PurchaseOrder/... + MasterData) tables instead. Dropping its tables.
+DROP TABLE IF EXISTS shipment_pos;
+DROP TABLE IF EXISTS shipment_invoices;
+DROP TABLE IF EXISTS shipment_bls;
+DROP TABLE IF EXISTS shipment_boes;
+DROP TABLE IF EXISTS shipment_attachments;
+DROP TABLE IF EXISTS shipment_audit;
+DROP TABLE IF EXISTS invoice_payments;
+DROP TABLE IF EXISTS shipments;
+DROP TABLE IF EXISTS suppliers;
+DROP TABLE IF EXISTS ports;
+DROP TABLE IF EXISTS chas;
+DROP TABLE IF EXISTS warehouses;
+DROP TABLE IF EXISTS payment_term_master;
+DROP TABLE IF EXISTS shipment_modes;
+DROP TABLE IF EXISTS countries;
+DROP TABLE IF EXISTS prw_statuses;
+DROP TABLE IF EXISTS materials;
+DROP TABLE IF EXISTS materialIDMaster;
