@@ -52,6 +52,12 @@ const PAYMENT_STATUS_COLOR: Record<PaymentStatus, string> = {
   'NO PAYMENT': '#64748b',
 };
 
+// Shorter display text for the payment-calendar legend only - the full PaymentStatus values
+// used for matching data stay unchanged everywhere else.
+const LEGEND_SHORT: Record<string, string> = {
+  'NOT PAID': 'UNPAID', ADVANCE: 'ADV', PARTIAL: 'PART',
+};
+
 const MATERIAL_STATUS_COLOR: Record<MaterialStatus, string> = {
   'In Transit': ACCENT.blue,
   'At Port': ACCENT.orange,
@@ -420,10 +426,10 @@ function KpiCard({
         }}>
           <Icon size={18} color={color} className={pulsing ? 'pulse' : ''} />
         </div>
-        <span style={{
+        <span title={label} style={{
           fontSize: 'var(--font-size-label)', fontWeight: 400,
-          color: 'var(--text-muted)', lineHeight: 1.35, textAlign: 'right',
-          maxWidth: '60%',
+          color: 'var(--text-muted)', textAlign: 'right',
+          maxWidth: '68%', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
           {label}
         </span>
@@ -838,17 +844,17 @@ function PaymentCalendar({ mode, data, selectedDate, onSelectDate, onOpenList }:
     cursor: 'pointer', padding: '0.25rem', display: 'flex', color: 'var(--text-secondary)',
   };
   const tabStyle = (active: boolean): React.CSSProperties => ({
-    padding: '0.25rem 0.7rem', border: 'none', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit',
-    fontSize: 'var(--font-size-compact)', fontWeight: 700,
+    padding: '0.22rem 0.55rem', border: 'none', borderRadius: 6, cursor: 'pointer', fontFamily: 'inherit',
+    fontSize: 'var(--font-size-micro)', fontWeight: 700, whiteSpace: 'nowrap',
     background: active ? ACCENT.blue : 'transparent', color: active ? '#fff' : 'var(--text-secondary)',
   });
   const chip = (text: string, count: number, color: string, onClick: () => void): React.ReactNode => (
     <button
       type="button" onClick={onClick} disabled={!count}
       style={{
-        padding: '2px 10px', borderRadius: 10, border: 'none', fontFamily: 'inherit',
+        padding: '2px 8px', borderRadius: 10, border: 'none', fontFamily: 'inherit', whiteSpace: 'nowrap',
         background: `${color}${count ? '20' : '10'}`, color: count ? color : 'var(--text-muted)',
-        fontSize: 'var(--font-size-compact)', fontWeight: 800, cursor: count ? 'pointer' : 'default',
+        fontSize: 'var(--font-size-micro)', fontWeight: 800, cursor: count ? 'pointer' : 'default',
       }}
     >
       {text}: {count}
@@ -875,24 +881,24 @@ function PaymentCalendar({ mode, data, selectedDate, onSelectDate, onOpenList }:
           <div className="section-title" style={{ margin: 0 }}>{isPayment ? 'Payment Calendar' : 'ETA Calendar'}</div>
           <div role="tablist" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
             <button role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')} style={tabStyle(view === 'calendar')}>Calendar</button>
-            <button role="tab" aria-selected={view === 'months'} onClick={() => setView('months')} style={tabStyle(view === 'months')}>Month-wise</button>
+            <button role="tab" aria-selected={view === 'months'} onClick={() => setView('months')} style={tabStyle(view === 'months')}>Monthly</button>
           </div>
         </div>
 
         {view === 'calendar' ? (
           <>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: 8 }}>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'nowrap', gap: 4 }}>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'nowrap', minWidth: 0 }}>
                 {KINDS.map(k => (
                   <React.Fragment key={k}>{chip(WORDS[k], shown?.[k].length ?? 0, KIND_COLOR[k], () => shown && open(k, shown))}</React.Fragment>
                 ))}
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.3rem', flex: 'none' }}>
                 <button onClick={() => setCalDate(new Date(year, month - 1, 1))} aria-label="Previous month" style={navStyle}>
                   <ChevronLeft size={14} />
                 </button>
-                <span style={{ fontSize: 'var(--font-size-body)', fontWeight: 700, color: 'var(--text-primary)', minWidth: 100, textAlign: 'center' }}>
-                  {calDate.toLocaleString('en-US', { month: 'long', year: 'numeric' })}
+                <span style={{ fontSize: 'var(--font-size-compact)', fontWeight: 700, color: 'var(--text-primary)', minWidth: 62, textAlign: 'center', whiteSpace: 'nowrap' }}>
+                  {calDate.toLocaleString('en-US', { month: 'short', year: 'numeric' })}
                 </span>
                 <button onClick={() => setCalDate(new Date(year, month + 1, 1))} aria-label="Next month" style={navStyle}>
                   <ChevronRight size={14} />
@@ -1000,11 +1006,11 @@ function PaymentCalendar({ mode, data, selectedDate, onSelectDate, onOpenList }:
         )}
       </div>
 
-      <div style={{ display: 'flex', gap: '0.875rem', flexWrap: 'wrap', marginTop: '0.75rem', fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>
+      <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.75rem', fontSize: 'var(--font-size-micro)', color: 'var(--text-muted)' }}>
         {view === 'calendar' ? legend.map(([name, color]) => (
-          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-            <span style={{ width: 10, height: isPayment ? 4 : 10, borderRadius: isPayment ? 1 : '50%', background: color }} />
-            {name}
+          <div key={name} style={{ display: 'flex', alignItems: 'center', gap: 3, whiteSpace: 'nowrap' }}>
+            <span style={{ width: 8, height: isPayment ? 4 : 8, borderRadius: isPayment ? 1 : '50%', background: color, flex: 'none' }} />
+            {LEGEND_SHORT[name] ?? name}
           </div>
         )) : (
           <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%' }}>
@@ -2292,7 +2298,7 @@ export default function ShipmentDashboardPage() {
           onClick={() => setActiveModal({ title: 'In Transit Shipments', color: ACCENT.orange, data: kpis.inTransit })}
         />
         <KpiCard
-          icon={AlertCircle} label="Pending Payments + Overdue" value={kpis.pendingPayments.length} total={filteredPoPayments.length}
+          icon={AlertCircle} label="Pending + Overdue" value={kpis.pendingPayments.length} total={filteredPoPayments.length}
           color={ACCENT.red} delay={0.15}
           onClick={() => setActiveModal({ title: 'Pending Payments', color: ACCENT.red, data: kpis.pendingPayments, unitLabel: 'PO' })}
         />
@@ -2302,12 +2308,12 @@ export default function ShipmentDashboardPage() {
           onClick={() => setActiveModal({ title: 'Overdue Payments', color: ACCENT.red, data: kpis.overduePayments, unitLabel: 'PO' })}
         />
         <KpiCard
-          icon={PackageX} label="ETD Passed – Not In Transit" value={kpis.etdSurpassedNotTransit.length} total={kpis.total.length}
+          icon={PackageX} label="Missed ETD" value={kpis.etdSurpassedNotTransit.length} total={kpis.total.length}
           color={ACCENT.red} delay={0.25} pulsing={kpis.etdSurpassedNotTransit.length > 0}
           onClick={() => setActiveModal({ title: 'ETD Surpassed – Still Pending Shipment', color: ACCENT.red, data: kpis.etdSurpassedNotTransit })}
         />
         <KpiCard
-          icon={Anchor} label="ETA Passed – Not Arrived" value={kpis.etaSurpassedNotArrived.length} total={kpis.total.length}
+          icon={Anchor} label="Missed ETA" value={kpis.etaSurpassedNotArrived.length} total={kpis.total.length}
           color={ACCENT.orange} delay={0.3} pulsing={kpis.etaSurpassedNotArrived.length > 0}
           onClick={() => setActiveModal({ title: 'ETA Passed – Not Arrived', color: ACCENT.orange, data: kpis.etaSurpassedNotArrived })}
         />
