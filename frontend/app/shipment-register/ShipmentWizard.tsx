@@ -69,6 +69,14 @@ const CODE_FIELD_FOR_MASTER: Partial<Record<string, string>> = {
   CHAAgentName: 'CHAAgentVendorCode',
 };
 
+// Short label shown under each step dot in the tracker
+const SHORT_NAME: Record<string, string> = {
+  Shipment: 'Shipment', PurchaseOrder: 'PO', ProformaInvoice: 'PI', CommercialInvoice: 'CI',
+  BillOfEntry: 'BOE', Transport: 'Transport', PaymentBank: 'Payment', BankDetails: 'Bank',
+  GRNDocuments: 'GRN', LetterOfCredit: 'LC', Freight: 'Freight', EPCG: 'EPCG',
+  ScripDetails: 'Scrip', CHAAgent: 'CHA',
+};
+
 // Distinct vibrant colors, icons & descriptions for every step
 const STEP_META: Record<string, { icon: React.ReactNode; desc: string; tone: string; tone2: string }> = {
   Shipment: {
@@ -1034,36 +1042,27 @@ export default function ShipmentWizard({ shipmentNo, readOnly = false }: { shipm
     </span>
   );
 
-  // Reusable colorful circular step tracker
+  // Reusable circular step tracker - color always follows completion state (done/part/none),
+  // never a per-section color, so the same status always reads the same way.
   const circleTracker = (compact = false) => (
     <div className={`sw-progress-track${compact ? ' compact' : ''}`} aria-label="Step progress">
       {TABLES.map((t, idx) => {
         const st = progress(t);
-        const m = metaFor(t.name);
         const isActive = active === idx;
         return (
           <React.Fragment key={t.name}>
-            <button
-              type="button"
-              className={`sw-track-dot ${st}${isActive ? ' active' : ''}`}
-              title={`${idx + 1}. ${t.title} (${stateText[st]})`}
-              onClick={() => setActive(idx)}
-              style={
-                st === 'done'
-                  ? undefined
-                  : isActive
-                  ? { background: `linear-gradient(135deg, ${m.tone}, ${m.tone2})`, borderColor: m.tone, color: '#fff', boxShadow: `0 0 0 4px ${m.tone}33` }
-                  : { borderColor: m.tone, color: m.tone, background: `${m.tone}14` }
-              }
-            >
-              {st === 'done' ? <Check size={compact ? 11 : 13} strokeWidth={3} /> : idx + 1}
-            </button>
-            {idx < TABLES.length - 1 && (
-              <span
-                className={`sw-track-line${st === 'done' ? ' done' : ''}`}
-                style={st === 'done' ? undefined : { background: `linear-gradient(90deg, ${m.tone}55, ${metaFor(TABLES[idx + 1].name).tone}55)` }}
-              />
-            )}
+            <div className="sw-track-item">
+              <button
+                type="button"
+                className={`sw-track-dot ${st}${isActive ? ' active' : ''}`}
+                title={`${idx + 1}. ${t.title} (${stateText[st]})`}
+                onClick={() => setActive(idx)}
+              >
+                {st === 'done' ? <Check size={compact ? 11 : 13} strokeWidth={3} /> : idx + 1}
+              </button>
+              {!compact && <small className="sw-track-label">{SHORT_NAME[t.name] ?? t.title}</small>}
+            </div>
+            {idx < TABLES.length - 1 && <span className={`sw-track-line${st === 'done' ? ' done' : ''}`} />}
           </React.Fragment>
         );
       })}
@@ -1435,10 +1434,10 @@ const CSS = `
 .sw-stat.s-green { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.28); color: #059669; }
 .sw-stat.s-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.32); color: #d97706; }
 
-/* Centered Colorful Circular Step Tracker */
+/* Centered Circular Step Tracker - color always matches status: done / in progress / not started */
 .sw-progress-track {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: center;
   flex-wrap: nowrap;
   overflow-x: auto;
@@ -1447,21 +1446,26 @@ const CSS = `
   border-top: 1px solid rgba(37, 99, 235, 0.18);
 }
 .sw-progress-track.compact {
+  align-items: center;
   padding: 10px 8px;
   border-top: 0;
 }
+.sw-track-item { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
 .sw-track-dot {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
-  border: 2px solid #2563eb;
+  border: 2px solid #64748b;
+  background: radial-gradient(circle at 32% 28%, #e2e8f0, #94a3b8 75%);
+  color: #fff;
   font-size: var(--font-size-micro);
   font-weight: 800;
   padding: 0;
   flex: none;
+  box-shadow: 0 3px 6px rgba(71, 85, 105, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.6), inset 0 -2px 3px rgba(0, 0, 0, 0.15);
   transition: transform .15s, box-shadow .2s;
 }
 .sw-progress-track.compact .sw-track-dot {
@@ -1471,19 +1475,29 @@ const CSS = `
 }
 .sw-track-dot:hover { transform: scale(1.18); }
 .sw-track-dot.done {
-  background: linear-gradient(135deg, #10b981, #059669);
-  border-color: #10b981;
+  background: radial-gradient(circle at 32% 28%, #6ee7b7, #059669 75%);
+  border-color: #047857;
   color: #fff;
-  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 3px 8px rgba(16, 185, 129, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.55), inset 0 -2px 3px rgba(0, 0, 0, 0.15);
 }
 .sw-track-dot.part {
-  background: linear-gradient(135deg, #f59e0b, #ea580c);
-  border-color: #f59e0b;
+  background: radial-gradient(circle at 32% 28%, #fcd34d, #d97706 75%);
+  border-color: #b45309;
   color: #fff;
+  box-shadow: 0 3px 8px rgba(245, 158, 11, 0.45), inset 0 1px 2px rgba(255, 255, 255, 0.55), inset 0 -2px 3px rgba(0, 0, 0, 0.15);
 }
-.sw-track-dot.active { transform: scale(1.15); }
-.sw-track-line { width: 20px; height: 3px; border-radius: 3px; flex: none; }
-.sw-progress-track.compact .sw-track-line { width: 14px; height: 2px; }
+.sw-track-dot.active { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .3); transform: scale(1.15); }
+.sw-track-label {
+  max-width: 54px;
+  font-size: var(--font-size-micro);
+  font-weight: 600;
+  color: var(--text-secondary, #667085);
+  text-align: center;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.sw-track-line { width: 20px; height: 3px; margin-top: 13px; border-radius: 3px; flex: none; background: var(--border, #d7deea); }
+.sw-progress-track.compact .sw-track-line { width: 14px; height: 2px; margin-top: 11px; }
 .sw-track-line.done { background: linear-gradient(90deg, #10b981, #34d399); }
 
 /* Colorful Summary Strip */
@@ -1710,7 +1724,7 @@ const CSS = `
 
 /* Vibrant Graphical Modal Dialog */
 .sw.sw-back { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; box-sizing: border-box; padding: 16px; border-radius: 0; background: rgba(10, 18, 40, .62); backdrop-filter: blur(4px); }
-.sw-dialog { display: flex; flex-direction: column; width: min(1060px, 100%); max-height: 100%; overflow: hidden; border-radius: 16px; background: var(--card); border: 1px solid var(--ln); box-shadow: 0 32px 90px rgba(4, 12, 32, .5); }
+.sw-dialog { display: flex; flex-direction: column; width: min(1060px, 100%); height: min(720px, calc(100vh - 32px)); max-height: 100%; overflow: hidden; border-radius: 16px; background: var(--card); border: 1px solid var(--ln); box-shadow: 0 32px 90px rgba(4, 12, 32, .5); }
 .sw-dialog-progress { height: 5px; width: 100%; background: rgba(0, 0, 0, 0.08); overflow: hidden; }
 .sw-dialog-progress span { display: block; height: 100%; transition: width .25s ease; }
 .sw-dialog header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 22px; }
