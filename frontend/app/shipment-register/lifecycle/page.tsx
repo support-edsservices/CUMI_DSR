@@ -9,6 +9,7 @@ import {
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
 import Tracker from '../Tracker';
+import { groupByLine } from '../schema';
 import { analyse, show, ICONS, LABEL, CHARGES, type Row, type Data, type State } from '../completion';
 
 const API = `${BASE_URL}/api/register`;
@@ -155,20 +156,26 @@ export default function LifeCyclePage() {
                 <div key={r} className="lc-record">
                   {sel.rows.length > 1 && <h3><i>{r + 1}</i>Record {r + 1} of {sel.rows.length}</h3>}
                   <dl>
-                    {sel.table.fields.map((f) => {
-                      const value = f.key === 'ExchangeRate' && row.POCurrency === 'INR' ? '1' : show(f, row[f.key]);
-                      const FieldIcon = FIELD_ICONS[f.type] ?? Type;
-                      return (
-                        <div key={f.key} className={value === null ? 'empty' : ''}>
-                          <dt><FieldIcon size={14} />{f.label}</dt>
-                          <dd>{value ?? 'Not entered'}</dd>
-                        </div>
-                      );
-                    })}
+                    {groupByLine(sel.table.fields).map((line, li) => (
+                      <div className="lc-line" key={li}>
+                        {line.map((f) => {
+                          const value = f.key === 'ExchangeRate' && row.POCurrency === 'INR' ? '1' : show(f, row[f.key]);
+                          const FieldIcon = FIELD_ICONS[f.type] ?? Type;
+                          return (
+                            <div key={f.key} className={value === null ? 'empty' : ''}>
+                              <dt><FieldIcon size={14} />{f.label}</dt>
+                              <dd>{value ?? 'Not entered'}</dd>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
                     {sel.table.name === 'CHAAgent' && (
-                      <div>
-                        <dt>Total charges</dt>
-                        <dd>₹{CHARGES.reduce((sum, k) => sum + Number(row[k] || 0), 0).toLocaleString('en-IN')}</dd>
+                      <div className="lc-line">
+                        <div>
+                          <dt>Total charges</dt>
+                          <dd>₹{CHARGES.reduce((sum, k) => sum + Number(row[k] || 0), 0).toLocaleString('en-IN')}</dd>
+                        </div>
                       </div>
                     )}
                   </dl>
@@ -230,9 +237,10 @@ const CSS = `
 .lc-record+.lc-record{margin-top:20px}
 .lc h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:var(--font-size-compact)}
 .lc h3 i{width:24px;height:24px;border-radius:50%;background:#0365ce;color:#fff;font-style:normal;font-size:var(--font-size-micro);line-height:24px;text-align:center}
-.lc dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin:0}
-.lc dl>div{padding:10px 14px;border-radius:12px;background:var(--bg-secondary,#f1f4fa);border-left:4px solid #0f9d58}
-.lc dl>div.empty{background:none;border:1px dashed var(--border,#c5cde0);border-left:4px solid #f0a020}
+.lc dl{display:flex;flex-direction:column;gap:10px;margin:0}
+.lc-line{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.lc dl>.lc-line>div{padding:10px 14px;border-radius:12px;background:var(--bg-secondary,#f1f4fa);border-left:4px solid #0f9d58}
+.lc dl>.lc-line>div.empty{background:none;border:1px dashed var(--border,#c5cde0);border-left:4px solid #f0a020}
 .lc dt{display:flex;align-items:center;gap:6px;font-size:var(--font-size-micro);color:var(--text-secondary,#667085)}
 .lc dd{margin:4px 0 0;font-size:var(--font-size-body);font-weight:700;overflow-wrap:anywhere}
 .lc .empty dd{font-size:var(--font-size-compact);font-weight:400;color:var(--text-secondary,#8a94a8)}

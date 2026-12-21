@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { Pencil, Search, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
-import { TABLES } from '../schema';
+import { TABLES, groupByLine } from '../schema';
 import { analyseSection, show, ICONS, LABEL, type Data, type State, type SectionResult, SECTION_ORDER } from '../completion';
 
 const API = `${BASE_URL}/api/register`;
@@ -131,20 +131,24 @@ export default function StatusMatrixPage() {
               {(openResult.rows.length ? openResult.rows : [{}]).map((row, i) => (
                 <div key={i} className="sx-record">
                   {openResult.rows.length > 1 && <h3>Record {i + 1}</h3>}
-                  <div className="sx-field-grid">
-                    {openResult.table.fields.filter((f) => f.type !== 'f').map((f) => {
-                      const value = show(f, row[f.key]);
-                      return (
-                        <Link
-                          key={f.key}
-                          href={`/shipment-register/entry?no=${encodeURIComponent(open.no)}`}
-                          className={value !== null ? 'sx-field filled' : 'sx-field missing'}
-                        >
-                          <span className="sx-field-label">{f.label}</span>
-                          <span className="sx-field-value">{value ?? 'Not entered'}<Pencil size={12} /></span>
-                        </Link>
-                      );
-                    })}
+                  <div className="sx-lines">
+                    {groupByLine(openResult.table.fields.filter((f) => f.type !== 'f')).map((line, li) => (
+                      <div className="sx-field-grid" key={li}>
+                        {line.map((f) => {
+                          const value = show(f, row[f.key]);
+                          return (
+                            <Link
+                              key={f.key}
+                              href={`/shipment-register/entry?no=${encodeURIComponent(open.no)}`}
+                              className={value !== null ? 'sx-field filled' : 'sx-field missing'}
+                            >
+                              <span className="sx-field-label">{f.label}</span>
+                              <span className="sx-field-value">{value ?? 'Not entered'}<Pencil size={12} /></span>
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 </div>
               ))}
@@ -176,7 +180,7 @@ const CSS = `
 .sx-scroll{overflow:auto;border-radius:12px;border:1px solid var(--border,#d5dbe8);background:var(--bg-card,#fff)}
 .sx table{table-layout:fixed;border-collapse:separate;border-spacing:0;width:100%;min-width:900px}
 .sx-col-pin{width:140px}
-.sx th,.sx td{padding:6px 4px;text-align:center;white-space:normal;word-break:break-word;border-bottom:1px solid var(--border,#eef1f7)}
+.sx th,.sx td{padding:2px 4px;text-align:center;white-space:normal;word-break:break-word;border-bottom:1px solid var(--border,#eef1f7)}
 .sx thead th{position:sticky;top:0;z-index:2;background:var(--bg-secondary,#eef2fa);font-size:var(--font-size-micro);font-weight:700;color:var(--text-secondary,#5b6785);line-height:1.25}
 .sx td:first-child,.sx th.sx-pin,.sx td.sx-pin{text-align:left}
 .sx-pin{position:sticky;left:0;z-index:1;background:var(--bg-card,#fff)}
@@ -204,7 +208,8 @@ const CSS = `
 .sx-dialog header button{display:flex;border:0;padding:6px;border-radius:50%;color:#fff;background:rgba(255,255,255,.2)}
 .sx-dialog-body{overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:16px}
 .sx-record h3{margin:0 0 8px;font-size:var(--font-size-compact);font-weight:700}
-.sx-field-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin:0}
+.sx-lines{display:flex;flex-direction:column;gap:8px}
+.sx-field-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:0}
 .sx-field{display:block;padding:8px 10px;border-radius:9px;text-decoration:none;color:inherit;border-left:4px solid transparent}
 .sx-field.filled{background:var(--bg-secondary,#f1f4fa);border-left-color:#0f9d58}
 .sx-field.missing{border:1px dashed var(--border,#c5cde0);border-left:4px dashed #d92d20}

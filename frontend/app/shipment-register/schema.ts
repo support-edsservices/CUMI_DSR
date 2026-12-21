@@ -4,6 +4,17 @@ export type FormData = Record<string, Row[]>;
 export type Field = { key: string; label: string; type: string; options: string[]; line: number };
 export type Table = { name: string; title: string; fields: Field[] };
 
+// Fields written on the same schema line belong together (e.g. Vendor name + Vendor code) -
+// group by `line` before laying fields out, so a wrapping grid never splits them apart.
+export function groupByLine(fields: Field[]): Field[][] {
+  const byLine = new Map<number, Field[]>();
+  fields.forEach((f) => {
+    if (!byLine.has(f.line)) byLine.set(f.line, []);
+    byLine.get(f.line)!.push(f);
+  });
+  return Array.from(byLine.values());
+}
+
 // "Column:Label:type" separated by "|". type: d = date, n = number, c = yes/no tick, f = file attachment, s=A,B = dropdown
 // Each string in the list is one line on the form, so keep related fields together (4 at most).
 const t = (name: string, title: string, lines: string[]): Table => {
