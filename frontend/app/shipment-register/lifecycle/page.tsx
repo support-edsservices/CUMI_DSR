@@ -4,85 +4,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  BadgePercent, CalendarDays, CheckSquare, ClipboardCheck, FileText, Hash, Landmark, Paperclip, Type, Package, PackageCheck, Receipt, ShieldCheck,
-  Ship, ShoppingCart, Ticket, Truck, UserCheck, Workflow, X,
+  CalendarDays, CheckSquare, Hash, Paperclip, Type, Package, X,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
-import { TABLES, type Field } from '../schema';
 import Tracker from '../Tracker';
-
-type Row = Record<string, any>;
-type Data = Record<string, Row[]>;
-type State = 'done' | 'partial' | 'todo' | 'unused';
+import { analyse, show, ICONS, LABEL, CHARGES, type Row, type Data, type State } from '../completion';
 
 const API = `${BASE_URL}/api/register`;
 
-// The life of an import, in order
-const PHASES: { title: string; about: string; sections: string[] }[] = [
-  { title: 'Order', about: 'Raise the shipment and purchase order', sections: ['Shipment', 'PurchaseOrder', 'ProformaInvoice'] },
-  { title: 'Payment', about: 'Invoice, bank payment and letter of credit', sections: ['CommercialInvoice', 'PaymentBank', 'BankDetails', 'LetterOfCredit'] },
-  { title: 'Shipping', about: 'Move the goods and record freight', sections: ['Transport', 'Freight'] },
-  { title: 'Customs', about: 'Bill of entry, duty benefits and clearing agent', sections: ['BillOfEntry', 'EPCG', 'ScripDetails', 'CHAAgent'] },
-  { title: 'Receipt', about: 'Receive the goods and close documents', sections: ['GRNDocuments'] },
-];
-const OPTIONAL = ['ProformaInvoice', 'LetterOfCredit', 'EPCG', 'ScripDetails'];
-const CHARGES = ['ClearingCharges', 'DeliveryOrderCharges', 'CFS_AAICharges', 'ImportDutyCharges', 'LocalTransportCharges', 'Storage', 'Demurrage', 'Detention'];
-const LABEL: Record<State, string> = { done: 'Complete', partial: 'In progress', todo: 'Not started', unused: 'Not used' };
-
-const ICONS: Record<string, typeof Package> = {
-  Shipment: Package, PurchaseOrder: ShoppingCart, ProformaInvoice: FileText, CommercialInvoice: Receipt,
-  PaymentBank: Workflow, BankDetails: Landmark, LetterOfCredit: ShieldCheck, Transport: Ship, Freight: Truck,
-  BillOfEntry: ClipboardCheck, EPCG: BadgePercent, ScripDetails: Ticket, CHAAgent: UserCheck, GRNDocuments: PackageCheck,
-};
-
 const FIELD_ICONS: Record<string, typeof Package> = { d: CalendarDays, n: Hash, f: Paperclip, c: CheckSquare };
-
-const filled = (v: unknown) => v !== null && v !== undefined && v !== '';
-
-// Fields that must be filled before a section counts as complete
-function needed(section: string, fields: Field[], row: Row, mode: string) {
-  return fields.filter((f) => {
-    if (f.key === 'AttachmentLink' || f.type === 'c') return false;
-    if (f.key === 'FTAReceipt' && row.FTAApplicable !== 'YES') return false;
-    if (section === 'Transport' && mode === 'Air' && ['BLNo', 'BLDate'].includes(f.key)) return false;
-    if (section === 'Transport' && mode === 'Sea' && ['BL_MAWBNo', 'BL_MAWBDate'].includes(f.key)) return false;
-    if (f.key === 'ExchangeRate' && row.POCurrency === 'INR') return false;
-    return true;
-  });
-}
-
-function show(field: Field, v: unknown) {
-  if (field.type === 'c') return Number(v) ? 'Yes' : 'No';
-  if (!filled(v)) return null;
-  if (field.type === 'd') return new Date(`${String(v).slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-  if (field.type === 'n') return Number(v).toLocaleString('en-IN');
-  if (field.type === 'f') return String(v).split('/').pop()?.replace(/^[0-9a-f]{32}_/, '') ?? String(v);
-  return String(v);
-}
-
-function analyse(data: Data) {
-  const mode = data.Transport?.[0]?.ShipmentMode ?? '';
-  const proforma = (data.PurchaseOrder ?? []).some((r) => Number(r.HasProformaInvoice));
-  return PHASES.map((phase) => ({
-    ...phase,
-    items: phase.sections.map((name) => {
-      const table = TABLES.find((t) => t.name === name)!;
-      const rows = data[name] ?? [];
-      const optional = OPTIONAL.includes(name) && !(name === 'ProformaInvoice' && proforma);
-      let total = 0;
-      let count = 0;
-      const missing = new Set<string>();
-      (rows.length ? rows : [{} as Row]).forEach((row) => needed(name, table.fields, row, mode).forEach((f) => {
-        total += 1;
-        if (filled(row[f.key])) count += 1;
-        else missing.add(f.label);
-      }));
-      const state: State = !rows.length ? (optional ? 'unused' : 'todo') : count === total ? 'done' : 'partial';
-      return { table, rows, optional, state, count, total, missing: Array.from(missing) };
-    }),
-  }));
-}
 
 export default function LifeCyclePage() {
   const { fetchWithAuth } = useAuth();

@@ -23,7 +23,8 @@ import {
   Package,
   TrendingUp,
   Search,
-  Award
+  Award,
+  Grid3x3
 } from 'lucide-react';
 
 export interface NavChild {
@@ -66,6 +67,7 @@ export const navSections: NavSection[] = [
     title: 'Lifecycle Management',
     items: [
       { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
+      { label: 'Status Matrix', href: '/shipment-register/matrix', icon: Grid3x3 },
     ],
   },
   
