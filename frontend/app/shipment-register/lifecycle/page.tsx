@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { BASE_URL } from '@/data/ENUM';
+import SearchableSelect from '@/components/SearchableSelect';
 import Tracker from '../Tracker';
 import { groupByLine } from '../schema';
 import { analyse, show, ICONS, LABEL, CHARGES, type Row, type Data, type State } from '../completion';
@@ -70,10 +71,15 @@ export default function LifeCyclePage() {
       <style>{CSS}</style>
       <header>
         <h1>Import life cycle</h1>
-        <label>Shipment{' '}
-          <select value={no} onChange={(e) => setNo(e.target.value)}>
-            {list.map((s) => <option key={s.ShipmentNo} value={s.ShipmentNo}>{s.ShipmentNo} – {s.VendorName || 'No vendor'}</option>)}
-          </select>
+        <label className="lc-shipment-picker">Shipment{' '}
+          <SearchableSelect
+            value={no}
+            onChange={setNo}
+            options={list.map((s) => ({ value: s.ShipmentNo, label: `${s.ShipmentNo} – ${s.VendorName || 'No vendor'}` }))}
+            placeholder="Search shipment no. or vendor…"
+            ariaLabel="Shipment"
+            style={{ padding: '6px 8px', fontSize: 'inherit' }}
+          />
         </label>
       </header>
       {error && <p role="alert">{error}</p>}
@@ -194,7 +200,8 @@ export default function LifeCyclePage() {
 const CSS = `
 .lc{width:100%;box-sizing:border-box;padding:4px;color:var(--text-primary,#14213d)}
 .lc header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:4px}
-.lc select{font:inherit;padding:6px 8px;border-radius:7px;border:1px solid var(--border,#d5dbe8);background:var(--bg-card,#fff);color:inherit;max-width:100%}
+.lc-shipment-picker{display:flex;align-items:center;gap:8px;width:min(100%,320px)}
+.lc-shipment-picker>div{flex:1;min-width:0}
 .lc button{font:inherit;color:inherit;cursor:pointer}
 .lc .done{--c:#0f9d58}.lc .partial{--c:#d98200}.lc .todo{--c:#d92d20}.lc .unused{--c:#8a94a8}
 .lc-card{background:var(--bg-card,#fff);border:1px solid var(--border,#d5dbe8);border-radius:16px;padding:8px 16px;margin-top:6px}
