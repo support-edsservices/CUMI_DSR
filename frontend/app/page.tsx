@@ -1628,7 +1628,7 @@ function ChaCustomsClearanceChart({
 
   const totalPending = chaData.reduce((acc, curr) => acc + curr.count, 0);
 
-  const renderChart = (height: number) => (
+  const renderChart = (height: number | `${number}%`) => (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart
         accessibilityLayer={false}
@@ -1660,7 +1660,7 @@ function ChaCustomsClearanceChart({
     <>
       <div
         style={{
-          display: 'flex', flexDirection: 'column', height: 165,
+          display: 'flex', flexDirection: 'column', flex: 1, minHeight: 120,
           justifyContent: 'space-between', paddingTop: '0.5rem',
           borderTop: '1px dashed var(--border)', boxSizing: 'border-box',
           overflow: 'hidden', cursor: 'pointer',
@@ -1682,7 +1682,7 @@ function ChaCustomsClearanceChart({
             No shipments currently at port awaiting clearance.
           </div>
         ) : (
-          renderChart(115)
+          renderChart('100%')
         )}
       </div>
 
@@ -1719,11 +1719,11 @@ function MaterialStatusBreakdown({
 
   return (
     <div className="card fade-up delay-2" style={{
-      padding: '1rem', minWidth: 0, width: '100%', height: 380,
-      display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+      padding: '1rem', minWidth: 0, width: '100%', height: '100%',
+      display: 'flex', flexDirection: 'column',
       boxSizing: 'border-box', overflow: 'hidden',
     }}>
-      <div style={{ height: 185, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+      <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <div className="section-title" style={{ margin: 0 }}>Material Status</div>
           <span style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>Tap status to inspect</span>
