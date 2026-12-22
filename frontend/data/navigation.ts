@@ -72,12 +72,12 @@ export const navSections: NavSection[] = [
     ],
   },
   
-  {
-    title: 'Alerts & Notifications',
-    items: [
-      { label: 'Alerts', href: '/alerts', icon: BellRing },
-    ],
-  },
+  // {
+  //   title: 'Alerts & Notifications',
+  //   items: [
+  //     { label: 'Alerts', href: '/alerts', icon: BellRing },
+  //   ],
+  // },
   {
     title: 'Supply Chain',
     items: [

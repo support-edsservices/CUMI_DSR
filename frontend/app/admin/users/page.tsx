@@ -129,9 +129,17 @@ export default function AdminUsersPage() {
     }
   };
 
+  const isCallerSuperAdmin = user?.role?.toLowerCase() === 'superadmin';
+
+  // Super Admin accounts are hidden from anyone who isn't a Super Admin
+  const visibleUsers = useMemo(() => {
+    if (isCallerSuperAdmin) return users;
+    return users.filter((u) => u.role.toLowerCase() !== 'superadmin');
+  }, [users, isCallerSuperAdmin]);
+
   // Filter and search
   const filteredUsers = useMemo(() => {
-    return users.filter((u) => {
+    return visibleUsers.filter((u) => {
       const matchesSearch =
         u.user_name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         u.phone_number.includes(searchQuery) ||
@@ -143,14 +151,14 @@ export default function AdminUsersPage() {
       if (filterTab === 'granted') return u.is_granted;
       return true;
     });
-  }, [users, searchQuery, filterTab]);
+  }, [visibleUsers, searchQuery, filterTab]);
 
   const stats = useMemo(() => {
-    const total = users.length;
-    const granted = users.filter((u) => u.is_granted).length;
-    const pending = users.filter((u) => !u.is_granted).length;
+    const total = visibleUsers.length;
+    const granted = visibleUsers.filter((u) => u.is_granted).length;
+    const pending = visibleUsers.filter((u) => !u.is_granted).length;
     return { total, granted, pending };
-  }, [users]);
+  }, [visibleUsers]);
 
   if (!isAdminOrSuperAdmin) {
     return null;
@@ -363,7 +371,6 @@ export default function AdminUsersPage() {
                   const isSelf = isCurrentLoggedIn;
                   const isTargetSuperAdmin = u.role.toLowerCase() === 'superadmin';
                   const isTargetAdmin = u.role.toLowerCase() === 'admin';
-                  const isCallerSuperAdmin = user?.role?.toLowerCase() === 'superadmin';
                   const isActionBusy = actionLoading === u.phone_number;
 
                   // Permission Rule 1: Admin can NEVER delete or modify Super Admin

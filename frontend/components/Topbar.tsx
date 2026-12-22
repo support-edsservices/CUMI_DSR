@@ -1,13 +1,12 @@
 'use client';
-import { useState } from 'react';
-import { Bell, Menu, Moon, Sun, User, X, AlertTriangle, Anchor, Coins } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Bell, Menu, Moon, Sun, User, Coins } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
 import { useAuth } from '@/context/AuthContext';
 import { useSidebar } from '@/context/SidebarContext';
 import { useCurrency, currencySymbol } from '@/context/CurrencyContext';
 import { ROLE_LABELS } from '@/data/ENUM';
 import { Shipment } from '@/types/shipment';
-import { formatDMY, getPaymentDueDate } from '@/data/shipmentData';
 
 interface TopbarProps {
   title: string;
@@ -17,12 +16,12 @@ interface TopbarProps {
   onShipmentClick?: (shipment: Shipment) => void;
 }
 
-export default function Topbar({ title, subtitle, overduePayments = [], etaArrived = [], onShipmentClick }: TopbarProps) {
+export default function Topbar({ title, subtitle, overduePayments = [], etaArrived = [] }: TopbarProps) {
   const { theme, toggle } = useTheme();
   const { user } = useAuth();
   const { setMobileOpen } = useSidebar();
   const { currency, setCurrency, currencies } = useCurrency();
-  const [showNotifications, setShowNotifications] = useState(false);
+  const router = useRouter();
 
   const displayName = user?.user_name || user?.name || 'Guest';
   const displayRole = user?.role
@@ -111,7 +110,7 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
 
       {/* Notifications */}
       <div style={{ position: 'relative' }}>
-        <IconBtn onClick={() => setShowNotifications(!showNotifications)}>
+        <IconBtn onClick={() => router.push('/alerts')} title="View alerts">
           <Bell size={14} />
         </IconBtn>
         {notificationCount > 0 && (
@@ -121,228 +120,6 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
             borderRadius: '50%', border: '1.5px solid var(--bg-topbar)',
             pointerEvents: 'none',
           }} />
-        )}
-
-        {/* Notification Dropdown */}
-        {showNotifications && (
-          <>
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 99,
-              }}
-              onClick={() => setShowNotifications(false)}
-            />
-            <div style={{
-              position: 'absolute',
-              top: 'calc(100% + 8px)',
-              right: 0,
-              width: 320,
-              maxHeight: 400,
-              background: 'var(--bg-card)',
-              border: '1px solid var(--border)',
-              borderRadius: 12,
-              boxShadow: '0 8px 32px rgba(0,0,0,0.15)',
-              zIndex: 100,
-              overflow: 'hidden',
-            }}>
-              <div style={{
-                padding: '0.75rem 1rem',
-                borderBottom: '1px solid var(--border)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-              }}>
-                <span style={{
-                  fontSize: 'var(--font-size-body-small)',
-                  fontWeight: 700,
-                  color: 'var(--text-primary)',
-                }}>
-                  Notifications ({notificationCount})
-                </span>
-                <button
-                  onClick={() => setShowNotifications(false)}
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: 'var(--text-muted)',
-                    padding: 2,
-                  }}
-                >
-                  <X size={14} />
-                </button>
-              </div>
-
-              <div style={{
-                maxHeight: 340,
-                overflowY: 'auto',
-                padding: '0.5rem',
-              }}>
-                {overduePayments.length === 0 && etaArrived.length === 0 ? (
-                  <div style={{
-                    padding: '2rem',
-                    textAlign: 'center',
-                    color: 'var(--text-muted)',
-                    fontSize: 'var(--font-size-body-small)',
-                  }}>
-                    No notifications
-                  </div>
-                ) : (
-                  <>
-                    {/* Payment Overdues */}
-                    {overduePayments.length > 0 && (
-                      <div style={{ marginBottom: '0.5rem' }}>
-                        <div style={{
-                          padding: '0.4rem 0.6rem',
-                          fontSize: 'var(--font-size-tiny)',
-                          fontWeight: 700,
-                          color: '#ef4444',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                        }}>
-                          Payment Overdues ({overduePayments.length})
-                        </div>
-                        {overduePayments.slice(0, 5).map((shipment, idx) => (
-                          <div
-                            key={`${shipment.id}-${shipment.poNo}-${idx}`}
-                            onClick={() => {
-                              onShipmentClick?.(shipment);
-                              setShowNotifications(false);
-                            }}
-                            style={{
-                              padding: '0.6rem 0.75rem',
-                              borderRadius: 8,
-                              marginBottom: '0.35rem',
-                              background: 'var(--bg-secondary)',
-                              border: '1px solid var(--border)',
-                              cursor: 'pointer',
-                              transition: 'background 0.15s, border-color 0.15s',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = 'var(--bg-primary)';
-                              e.currentTarget.style.borderColor = 'var(--accent-blue)';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'var(--bg-secondary)';
-                              e.currentTarget.style.borderColor = 'var(--border)';
-                            }}
-                          >
-                            <div style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.5rem',
-                              marginBottom: '0.25rem',
-                            }}>
-                              <AlertTriangle size={12} color="#ef4444" />
-                              <span style={{
-                                fontSize: 'var(--font-size-body-small)',
-                                fontWeight: 600,
-                                color: 'var(--text-primary)',
-                              }}>
-                                {shipment.poNo}
-                              </span>
-                            </div>
-                            <div style={{
-                              fontSize: 'var(--font-size-tiny)',
-                              color: 'var(--text-secondary)',
-                            }}>
-                              {shipment.supplier} • Due: {getPaymentDueDate(shipment) ? formatDMY(getPaymentDueDate(shipment)!) : 'N/A'}
-                            </div>
-                          </div>
-                        ))}
-                        {overduePayments.length > 5 && (
-                          <div style={{
-                            padding: '0.4rem 0.75rem',
-                            fontSize: 'var(--font-size-tiny)',
-                            color: 'var(--text-muted)',
-                            textAlign: 'center',
-                          }}>
-                            +{overduePayments.length - 5} more overdue payments
-                          </div>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ETA Passed – Not Arrived */}
-                    {etaArrived.length > 0 && (
-                      <div>
-                        <div style={{
-                          padding: '0.4rem 0.6rem',
-                          fontSize: 'var(--font-size-tiny)',
-                          fontWeight: 700,
-                          color: '#ef4444',
-                          textTransform: 'uppercase',
-                          letterSpacing: '0.07em',
-                        }}>
-                          ETA Passed – Not Arrived ({etaArrived.length})
-                        </div>
-                        {etaArrived.slice(0, 5).map((shipment) => (
-                          <div
-                            key={shipment.id}
-                            onClick={() => {
-                              onShipmentClick?.(shipment);
-                              setShowNotifications(false);
-                            }}
-                            style={{
-                              padding: '0.6rem 0.75rem',
-                              borderRadius: 8,
-                              marginBottom: '0.35rem',
-                              background: 'var(--bg-secondary)',
-                              border: '1px solid var(--border)',
-                              cursor: 'pointer',
-                              transition: 'background 0.15s, border-color 0.15s',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.background = 'var(--bg-primary)';
-                              e.currentTarget.style.borderColor = 'var(--accent-blue)';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.background = 'var(--bg-secondary)';
-                              e.currentTarget.style.borderColor = 'var(--border)';
-                            }}
-                          >
-                            <div style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.5rem',
-                              marginBottom: '0.25rem',
-                            }}>
-                              <Anchor size={12} color="#ef4444" />
-                              <span style={{
-                                fontSize: 'var(--font-size-body-small)',
-                                fontWeight: 600,
-                                color: 'var(--text-primary)',
-                              }}>
-                                {shipment.poNo}
-                              </span>
-                            </div>
-                            <div style={{
-                              fontSize: 'var(--font-size-tiny)',
-                              color: 'var(--text-secondary)',
-                            }}>
-                              {shipment.supplier} • ETA: {shipment.eta ? formatDMY(shipment.eta) : 'N/A'}
-                            </div>
-                          </div>
-                        ))}
-                        {etaArrived.length > 5 && (
-                          <div style={{
-                            padding: '0.4rem 0.75rem',
-                            fontSize: 'var(--font-size-tiny)',
-                            color: 'var(--text-muted)',
-                            textAlign: 'center',
-                          }}>
-                            +{etaArrived.length - 5} more pending ETA shipments
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            </div>
-          </>
         )}
       </div>
 
@@ -402,10 +179,13 @@ export default function Topbar({ title, subtitle, overduePayments = [], etaArriv
   );
 }
 
-function IconBtn({ children, onClick }: { children: React.ReactNode; onClick?: () => void }) {
+function IconBtn({ children, onClick, title }: { children: React.ReactNode; onClick?: () => void; title?: string }) {
   return (
     <button
+      type="button"
       onClick={onClick}
+      title={title}
+      aria-label={title}
       style={{
         width: 32, height: 32, border: '1px solid var(--border)',
         borderRadius: 7, background: 'var(--bg-secondary)',
