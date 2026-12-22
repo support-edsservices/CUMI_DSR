@@ -363,9 +363,8 @@ function ActionMenu({ shipment: s }: { shipment: Shipment }) {
             <div><strong>CHA Agent:</strong> {s.cha || '—'}</div>
             <div><strong>BOE No:</strong> {s.boeNo || '—'}</div>
             <div><strong>BOE Date:</strong> {s.boeDate ? formatDMY(s.boeDate) : '—'}</div>
-            <div><strong>Warehouse:</strong> {s.warehouseName || '—'}</div>
             <div><strong>Bank Ref:</strong> {s.bankReferenceNo || '—'}</div>
-            <div><strong>Lead Time:</strong> {s.leadTime} days</div>
+            {/* <div><strong>Lead Time:</strong> {s.leadTime} days</div> */}
             {s.docsFolderPath && <div><strong>Folder:</strong> {s.docsFolderPath}</div>}
             {s.link && (
               <div style={{ marginTop: 4 }}>
@@ -628,7 +627,7 @@ function ShipmentListModal({
                   <input type="text" placeholder="Filter..." value={colFilters.shipmentId} onChange={e => handleFilterChange('shipmentId', e.target.value)} style={inputFilterStyle} />
                 </th>
                 <th style={{ padding: '0.625rem 0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontSize: 'var(--font-size-label)', textTransform: 'uppercase' }}>
-                  Supplier & Country [Port]
+                  Vendor Name & Country [Port]
                   <input type="text" placeholder="Filter..." value={colFilters.supplierCountry} onChange={e => handleFilterChange('supplierCountry', e.target.value)} style={inputFilterStyle} />
                 </th>
                 <th style={{ padding: '0.625rem 0.75rem', fontWeight: 700, color: 'var(--text-muted)', fontSize: 'var(--font-size-label)', textTransform: 'uppercase' }}>
