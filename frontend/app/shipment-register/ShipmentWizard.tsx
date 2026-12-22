@@ -1626,6 +1626,7 @@ const CSS = `
 .sw-pill-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .sw-pill.done { color: #059669; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.14); }
 .sw-pill.part { color: #d97706; border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.14); }
+.sw-pill.none { color: #64748b; border-color: rgba(100, 116, 139, 0.35); background: rgba(100, 116, 139, 0.12); }
 
 .sw-chev { display: inline-flex; align-items: center; }
 

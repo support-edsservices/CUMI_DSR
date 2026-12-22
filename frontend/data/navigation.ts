@@ -66,8 +66,9 @@ export const navSections: NavSection[] = [
   {
     title: 'Lifecycle Management',
     items: [
-      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
       { label: 'Status Matrix', href: '/shipment-register/matrix', icon: Grid3x3 },
+      { label: 'Import Lifecycle', href: '/shipment-register/lifecycle', icon: GitBranch },
+      
     ],
   },
   
