@@ -1496,7 +1496,7 @@ const CSS = `
   line-height: 1.15;
   overflow-wrap: anywhere;
 }
-.sw-track-line { width: 20px; height: 3px; margin-top: 13px; border-radius: 3px; flex: none; background: var(--border, #d7deea); }
+.sw-track-line { width: 50px; height: 3px; margin-top: 13px; border-radius: 3px; flex: none; background: var(--border, #d7deea); }
 .sw-progress-track.compact .sw-track-line { width: 14px; height: 2px; margin-top: 11px; }
 .sw-track-line.done { background: linear-gradient(90deg, #10b981, #34d399); }
 
@@ -1830,7 +1830,7 @@ const CSS = `
 }
 @container swbody (max-width: 760px) { .sw-line { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @container swbody (max-width: 340px) { .sw-line { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 600px) { .sw { padding: 10px; } }
+@media (max-width: 600px) { .sw { padding: 10px; }, .sw-track-line { width: 20px; } }
 
 [data-theme="dark"] .sw {
   --ln: rgba(148, 163, 184, 0.16);

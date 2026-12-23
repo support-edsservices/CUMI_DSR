@@ -302,7 +302,7 @@ export default function CostInsightsPage() {
             <div>
               <ResponsiveContainer width="100%" height={210}>
                 <PieChart>
-                  <Pie data={charges ? cost : [{ name: 'None', value: 1 }]} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={2}>
+                  <Pie data={charges ? cost : [{ name: 'None', value: 1 }]} dataKey="value" nameKey="name" innerRadius={62} outerRadius={92} startAngle={90} endAngle={-270} stroke="var(--bg-card, #fff)" strokeWidth={2}>
                     {(charges ? cost : [{}]).map((_, i) => <Cell key={i} fill={charges ? COST_COLORS[i] : 'var(--border,#e3e8f2)'} />)}
                   </Pie>
                   {charges > 0 && <Tooltip formatter={(v: any) => formatFull(Number(v))} />}
@@ -339,7 +339,7 @@ export default function CostInsightsPage() {
             <div>
               <ResponsiveContainer width="100%" height={130}>
                 <PieChart>
-                  <Pie data={terms.length ? terms : [{ name: 'None', value: 1 }]} dataKey="value" nameKey="name" innerRadius={38} outerRadius={58} startAngle={90} endAngle={-270} stroke="#fff" strokeWidth={2}>
+                  <Pie data={terms.length ? terms : [{ name: 'None', value: 1 }]} dataKey="value" nameKey="name" innerRadius={38} outerRadius={58} startAngle={90} endAngle={-270} stroke="var(--bg-card, #fff)" strokeWidth={2}>
                     {(terms.length ? terms : [{}]).map((_, i) => <Cell key={i} fill={terms.length ? TERM_COLORS[i] : 'var(--border,#e3e8f2)'} />)}
                   </Pie>
                 </PieChart>

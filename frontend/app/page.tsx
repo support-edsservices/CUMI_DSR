@@ -15,7 +15,8 @@ import {
 import {
   Package, Ship, AlertCircle, Clock, Search, Plus,
   ChevronLeft, ChevronRight, Anchor, Plane, FileText, X, Filter, PackageX, MoreVertical,
-  Download, Maximize2,
+  Download, Maximize2, Wallet, CalendarClock, Users, Globe, Truck, Layers,
+  PieChart as PieIcon,
 } from 'lucide-react';
 
 import {
@@ -57,6 +58,19 @@ const PAYMENT_STATUS_COLOR: Record<PaymentStatus, string> = {
 const LEGEND_SHORT: Record<string, string> = {
   'NOT PAID': 'UNPAID', ADVANCE: 'ADV', PARTIAL: 'PART',
 };
+
+/* ── Colored icon chip placed beside a section heading ── */
+function SectionIcon({ icon: Icon, color }: { icon: React.ElementType; color: string }) {
+  return (
+    <span style={{
+      display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+      width: 26, height: 26, borderRadius: 8, flexShrink: 0,
+      background: `${color}1f`, color,
+    }}>
+      <Icon size={14} />
+    </span>
+  );
+}
 
 const MATERIAL_STATUS_COLOR: Record<MaterialStatus, string> = {
   'In Transit': ACCENT.blue,
@@ -407,7 +421,7 @@ function KpiCard({
       onMouseEnter={e => {
         if (onClick) {
           (e.currentTarget as HTMLElement).style.transform = 'translateY(-2px)';
-          (e.currentTarget as HTMLElement).style.boxShadow = '0 6px 20px rgba(0,0,0,0.15)';
+          (e.currentTarget as HTMLElement).style.boxShadow = `0 10px 28px ${color}2A`;
         }
       }}
       onMouseLeave={e => {
@@ -417,18 +431,18 @@ function KpiCard({
         }
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', marginBottom: '0.75rem' }}>
         <div style={{
-          width: 38, height: 38, borderRadius: 10, flexShrink: 0,
-          background: `${color}18`,
+          width: 34, height: 34, borderRadius: 10, flexShrink: 0,
+          background: `${color}20`, border: `1px solid ${color}3a`,
           display: 'flex', alignItems: 'center', justifyContent: 'center',
         }}>
-          <Icon size={18} color={color} className={pulsing ? 'pulse' : ''} />
+          <Icon size={17} color={color} className={pulsing ? 'pulse' : ''} />
         </div>
         <span title={label} style={{
-          fontSize: 'var(--font-size-label)', fontWeight: 400,
-          color: 'var(--text-muted)', textAlign: 'right',
-          maxWidth: '68%', display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          fontSize: 'var(--font-size-body-small)', fontWeight: 700,
+          color: 'var(--text-primary)', textAlign: 'left',
+          minWidth: 0, display: 'block', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
         }}>
           {label}
         </span>
@@ -877,7 +891,10 @@ function PaymentCalendar({ mode, data, selectedDate, onSelectDate, onOpenList }:
     <div className="card fade-up delay-2" style={{ padding: '1.125rem', minWidth: 0, width: '100%', height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', boxSizing: 'border-box' }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: 8 }}>
-          <div className="section-title" style={{ margin: 0 }}>{isPayment ? 'Payment Calendar' : 'ETA Calendar'}</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <SectionIcon icon={isPayment ? Wallet : CalendarClock} color={isPayment ? ACCENT.blue : ACCENT.teal} />
+            <div className="section-title" style={{ margin: 0 }}>{isPayment ? 'Payment Calendar' : 'ETA Calendar'}</div>
+          </div>
           <div role="tablist" style={{ display: 'flex', gap: 2, padding: 2, borderRadius: 8, border: '1px solid var(--border)', background: 'var(--bg-card)' }}>
             <button role="tab" aria-selected={view === 'calendar'} onClick={() => setView('calendar')} style={tabStyle(view === 'calendar')}>Calendar</button>
             <button role="tab" aria-selected={view === 'months'} onClick={() => setView('months')} style={tabStyle(view === 'months')}>Monthly</button>
@@ -1155,7 +1172,7 @@ function MonthlyPoAndPaymentAnalytics({
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <Filter size={18} color={ACCENT.purple} />
+            <SectionIcon icon={Filter} color={ACCENT.purple} />
             <div className="section-title" style={{ margin: 0 }}>
               Month-Wise PO & Payment Breakdown ({selectedYear})
             </div>
@@ -1273,7 +1290,10 @@ function SupplierAndProductAnalytics({ data }: { data: Shipment[] }) {
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <div className="section-title" style={{ margin: 0 }}>Supplier-Wise Shipments</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <SectionIcon icon={Users} color={ACCENT.blue} />
+                <div className="section-title" style={{ margin: 0 }}>Supplier-Wise Shipments</div>
+              </div>
               <span style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>({fullSupplierData.length} total)</span>
             </div>
 
@@ -1343,7 +1363,10 @@ function SupplierAndProductAnalytics({ data }: { data: Shipment[] }) {
           title="Double-click chart to view full screen"
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem', flexWrap: 'wrap', gap: '0.5rem' }}>
-            <div className="section-title" style={{ margin: 0 }}>Product Breakdown</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <SectionIcon icon={PieIcon} color={ACCENT.green} />
+              <div className="section-title" style={{ margin: 0 }}>Product Breakdown</div>
+            </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <label style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)', fontWeight: 600 }}>Supplier:</label>
@@ -1467,7 +1490,10 @@ function MaterialIdWiseShipments({ data }: { data: Shipment[] }) {
         title="Double-click chart to view full screen"
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-          <div className="section-title" style={{ margin: 0 }}>Material ID-Wise Shipments</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <SectionIcon icon={Package} color={ACCENT.teal} />
+            <div className="section-title" style={{ margin: 0 }}>Material ID-Wise Shipments</div>
+          </div>
           <span style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>({materialIdData.length} Material IDs)</span>
         </div>
         {renderChart(210)}
@@ -1521,7 +1547,10 @@ function ShipmentsByCountry({ data }: { data: Shipment[] }) {
         onDoubleClick={() => setIsFullscreen(true)}
         title="Double-click chart to view full screen"
       >
-        <div className="section-title">Country-Wise Shipments</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+          <SectionIcon icon={Globe} color={ACCENT.purple} />
+          <div className="section-title" style={{ margin: 0 }}>Country-Wise Shipments</div>
+        </div>
         {renderChart(210)}
       </div>
 
@@ -1577,7 +1606,10 @@ function ShipmentsByMode({ data }: { data: Shipment[] }) {
         onDoubleClick={() => setIsFullscreen(true)}
         title="Double-click chart to view full screen"
       >
-        <div className="section-title">Shipments by Mode</div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.75rem' }}>
+          <SectionIcon icon={Truck} color={ACCENT.orange} />
+          <div className="section-title" style={{ margin: 0 }}>Shipments by Mode</div>
+        </div>
         {renderChart(210)}
         <div style={{ display: 'flex', justifyContent: 'center', gap: '1.5rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
           {modeData.map(m => (
@@ -1668,8 +1700,11 @@ function ChaCustomsClearanceChart({
         title="Double-click chart to view full screen"
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.25rem' }}>
-          <div className="section-title" style={{ margin: 0, fontSize: 'var(--font-size-compact)', fontWeight: 700 }}>
-            CHA-Wise Customs Clearance Pending (At Port)
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+            <SectionIcon icon={Anchor} color={ACCENT.purple} />
+            <div className="section-title" style={{ margin: 0, fontSize: 'var(--font-size-compact)', fontWeight: 700 }}>
+              CHA-Wise Customs Clearance Pending (At Port)
+            </div>
           </div>
           <span style={{ fontSize: 'var(--font-size-compact)', color: ACCENT.purple, fontWeight: 700 }}>
             {totalPending} Pending
@@ -1724,7 +1759,10 @@ function MaterialStatusBreakdown({
     }}>
       <div style={{ flex: 'none', display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div className="section-title" style={{ margin: 0 }}>Material Status</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <SectionIcon icon={Layers} color={ACCENT.purple} />
+            <div className="section-title" style={{ margin: 0 }}>Material Status</div>
+          </div>
           <span style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>Tap status to inspect</span>
         </div>
 
@@ -1860,7 +1898,10 @@ function DuePaymentsTable({ data }: { data: Shipment[] }) {
     <div className="card fade-up delay-1" style={{ padding: '1.125rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <div className="section-title" style={{ margin: 0 }}>Upcoming Due Payments</div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <SectionIcon icon={Clock} color={ACCENT.orange} />
+            <div className="section-title" style={{ margin: 0 }}>Upcoming Due Payments</div>
+          </div>
           <span style={{ fontSize: 'var(--font-size-compact)', color: 'var(--text-muted)' }}>({allRows.length} total)</span>
 
           <div style={{
