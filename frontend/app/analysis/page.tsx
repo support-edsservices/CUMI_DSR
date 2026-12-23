@@ -390,7 +390,7 @@ export default function CostInsightsPage() {
 }
 
 const CSS = `
-.ci{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:12px;font-size:var(--font-size-body-compact,13px);color:var(--text-primary,#14213d)}
+.ci{width:100%;box-sizing:border-box;display:flex;flex-direction:column;gap:5px;font-size:var(--font-size-body-compact,13px);color:var(--text-primary,#14213d)}
 .ci h1,.ci h2,.ci p,.ci ul{margin:0;padding:0;list-style:none}
 .ci small{color:var(--text-secondary,#5f6b85);font-size:var(--font-size-chart-label,12px)}
 .ci header{display:flex;align-items:center;flex-wrap:wrap;gap:10px}

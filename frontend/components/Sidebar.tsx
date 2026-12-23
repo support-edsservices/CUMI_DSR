@@ -234,39 +234,41 @@ export default function Sidebar() {
           flexDirection: 'column',
           gap: '0.5rem',
         }}>
-          {/* Company Image & Moving Text (Hidden when collapsed) */}
-          {!collapsed && (
+          {/* Company Image & Moving Text (Logo-only when collapsed) */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: collapsed ? 'center' : 'flex-start',
+            gap: '0.625rem',
+            padding: collapsed ? '0.4rem 0' : '0.4rem 0.5rem',
+            borderRadius: 8,
+            background: 'rgba(255,255,255,0.03)',
+            overflow: 'hidden',
+            flexDirection: 'column',
+          }}>
+            {/* Rounded Image Above Logout */}
             <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.625rem',
-              padding: '0.4rem 0.5rem',
-              borderRadius: 8,
-              background: 'rgba(255,255,255,0.03)',
-              overflow: 'hidden',
-              flexDirection: 'column',
+              width: collapsed ? 34 : 42, height: collapsed ? 34 : 42, borderRadius: '50%', flexShrink: 0,
+              overflow: 'hidden', background: 'rgba(255,255,255,0.1)',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
-              {/* Rounded Image Above Logout */}
-              <div style={{
-                width: 42, height: 42, borderRadius: '50%', flexShrink: 0,
-                overflow: 'hidden', background: 'rgba(255,255,255,0.1)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
-              }}>
-                <img
-                  src="/assets/EDS.png"
-                  alt="Company Logo"
-                  style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                />
-              </div>
+              <img
+                src="/assets/EDS.png"
+                alt="Company Logo"
+                title={collapsed ? 'Expert Digital Support' : undefined}
+                style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+              />
+            </div>
 
-              {/* Moving Company Name Container */}
+            {/* Moving Company Name Container (hidden when collapsed) */}
+            {!collapsed && (
               <div style={{ flex: 1, overflow: 'hidden', whiteSpace: 'nowrap', width: '100%' }}>
                 <div className="moving-company-name" style={{ fontSize: FONT_SIZES.bodySmall, fontWeight: 700, color: '#fff' }}>
                   Expert Digital Support
                 </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
 
           {/* Logout Button */}
           <button
