@@ -1438,7 +1438,12 @@ const CSS = `
 .sw-progress-track {
   display: flex;
   align-items: flex-start;
-  justify-content: center;
+  /* Plain "center" makes the scrollable range start partway through the row
+     once it overflows, so the first steps can never be scrolled back into
+     view. "safe center" centers the row when it fits and falls back to the
+     flex-start above when it doesn't, in browsers that support it. */
+  justify-content: flex-start;
+  justify-content: safe center;
   flex-wrap: nowrap;
   overflow-x: auto;
   width: 100%;
