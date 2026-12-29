@@ -63,14 +63,18 @@ function ChildLink({ child }: { child: NavChild }) {
 /* ── Nav item – handles both leaf and parent ── */
 function NavItemRow({ item }: { item: NavItem }) {
   const pathname = usePathname();
-  const { collapsed, setCollapsed, setMobileOpen } = useSidebar();
+  const { collapsed, mobileOpen, setCollapsed, setMobileOpen } = useSidebar();
+  // The collapsed (icon-only) treatment is a desktop space-saving preference,
+  // persisted across sessions. It should never apply to the mobile overlay
+  // drawer, which always has room to show full labels like the desktop view.
+  const effectiveCollapsed = collapsed && !mobileOpen;
 
   const childActive = !!item.children?.some(c => c.href === pathname);
   const [open, setOpen] = useState(childActive);
 
   const isActive = !item.children && item.href === pathname;
   const Icon = item.icon;
-  const iconSize = collapsed ? 22 : 18;
+  const iconSize = effectiveCollapsed ? 22 : 18;
 
   if (item.children?.length) {
     return (
@@ -80,19 +84,19 @@ function NavItemRow({ item }: { item: NavItem }) {
           className={`nav-item${childActive ? ' active' : ''}`}
           style={{
             fontSize: FONT_SIZES.navItem,
-            justifyContent: collapsed ? 'center' : 'flex-start',
-            padding: collapsed ? '0.65rem 0' : undefined,
+            justifyContent: effectiveCollapsed ? 'center' : 'flex-start',
+            padding: effectiveCollapsed ? '0.65rem 0' : undefined,
           }}
-          title={collapsed ? item.label : undefined}
+          title={effectiveCollapsed ? item.label : undefined}
           aria-expanded={open}
           onClick={() => {
-            if (collapsed) setCollapsed(false);
+            if (effectiveCollapsed) setCollapsed(false);
             setOpen(o => !o);
           }}
         >
           <Icon size={iconSize} style={{ flexShrink: 0, transition: 'width 0.15s, height 0.15s' }} />
-          {!collapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
-          {!collapsed && (
+          {!effectiveCollapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
+          {!effectiveCollapsed && (
             <ChevronDown
               className="nav-chevron"
               size={13}
@@ -104,7 +108,7 @@ function NavItemRow({ item }: { item: NavItem }) {
             />
           )}
         </button>
-        {open && !collapsed && (
+        {open && !effectiveCollapsed && (
           <div style={{
             marginLeft: '1.25rem',
             borderLeft: '1px solid rgba(255,255,255,0.07)',
@@ -124,15 +128,15 @@ function NavItemRow({ item }: { item: NavItem }) {
       className={`nav-item${isActive ? ' active' : ''}`}
       style={{
         fontSize: FONT_SIZES.navItem,
-        justifyContent: collapsed ? 'center' : 'flex-start',
-        padding: collapsed ? '0.65rem 0' : undefined,
+        justifyContent: effectiveCollapsed ? 'center' : 'flex-start',
+        padding: effectiveCollapsed ? '0.65rem 0' : undefined,
       }}
-      title={collapsed ? item.label : undefined}
+      title={effectiveCollapsed ? item.label : undefined}
       onClick={() => setMobileOpen(false)}
     >
       <Icon size={iconSize} style={{ flexShrink: 0, transition: 'width 0.15s, height 0.15s' }} />
-      {!collapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
-      {item.badge !== undefined && !collapsed && (
+      {!effectiveCollapsed && <span className="nav-label" style={{ flex: 1 }}>{item.label}</span>}
+      {item.badge !== undefined && !effectiveCollapsed && (
         <span style={{
           fontSize: FONT_SIZES.badge, fontWeight: 700,
           padding: '1px 6px', borderRadius: 10,
@@ -153,6 +157,9 @@ function NavItemRow({ item }: { item: NavItem }) {
 export default function Sidebar() {
   const { logout, isAdminOrSuperAdmin } = useAuth();
   const { collapsed, mobileOpen, toggleCollapsed, setMobileOpen } = useSidebar();
+  // Same rule as NavItemRow: the mobile drawer always shows full labels,
+  // regardless of the desktop collapsed preference.
+  const effectiveCollapsed = collapsed && !mobileOpen;
 
   return (
     <>
@@ -164,7 +171,7 @@ export default function Sidebar() {
         onClick={() => setMobileOpen(false)}
         tabIndex={mobileOpen ? 0 : -1}
       />
-      <aside className={`sidebar${collapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
+      <aside className={`sidebar${effectiveCollapsed ? ' collapsed' : ''}${mobileOpen ? ' mobile-open' : ''}`}>
         
         {/* Top Header: Full Width & Height Logo Container */}
         <div style={{
@@ -197,16 +204,20 @@ export default function Sidebar() {
             />
           </div>
 
-          <button
-            type="button"
-            className="sidebar-collapse-button"
-            onClick={toggleCollapsed}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            style={{ position: 'absolute', right: '0.5rem', top: '0.5rem' }}
-          >
-            {collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
-          </button>
+          {/* Collapsing only affects the persistent desktop sidebar, so the
+              toggle is pointless (and confusing) on the mobile overlay drawer. */}
+          {!mobileOpen && (
+            <button
+              type="button"
+              className="sidebar-collapse-button"
+              onClick={toggleCollapsed}
+              aria-label={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              title={effectiveCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              style={{ position: 'absolute', right: '0.5rem', top: '0.5rem' }}
+            >
+              {effectiveCollapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}
+            </button>
+          )}
         </div>
 
         {/* Navigation Section */}
@@ -238,9 +249,9 @@ export default function Sidebar() {
           <div style={{
             display: 'flex',
             alignItems: 'center',
-            justifyContent: collapsed ? 'center' : 'flex-start',
+            justifyContent: effectiveCollapsed ? 'center' : 'flex-start',
             gap: '0.625rem',
-            padding: collapsed ? '0.4rem 0' : '0.4rem 0.5rem',
+            padding: effectiveCollapsed ? '0.4rem 0' : '0.4rem 0.5rem',
             borderRadius: 8,
             background: 'rgba(255,255,255,0.03)',
             overflow: 'hidden',
@@ -248,20 +259,20 @@ export default function Sidebar() {
           }}>
             {/* Rounded Image Above Logout */}
             <div style={{
-              width: collapsed ? 34 : 42, height: collapsed ? 34 : 42, borderRadius: '50%', flexShrink: 0,
+              width: effectiveCollapsed ? 34 : 42, height: effectiveCollapsed ? 34 : 42, borderRadius: '50%', flexShrink: 0,
               overflow: 'hidden', background: 'rgba(255,255,255,0.1)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
             }}>
               <img
                 src="/assets/EDS.png"
                 alt="Company Logo"
-                title={collapsed ? 'Expert Digital Support' : undefined}
+                title={effectiveCollapsed ? 'Expert Digital Support' : undefined}
                 style={{ width: '100%', height: '100%', objectFit: 'contain' }}
               />
             </div>
 
             {/* Moving Company Name Container (hidden when collapsed) */}
-            {!collapsed && (
+            {!effectiveCollapsed && (
               <div style={{ flex: 1, overflow: 'hidden', whiteSpace: 'nowrap', width: '100%' }}>
                 <div className="moving-company-name" style={{ fontSize: FONT_SIZES.bodySmall, fontWeight: 700, color: '#fff' }}>
                   Expert Digital Support
@@ -275,18 +286,18 @@ export default function Sidebar() {
             type="button"
             className="sidebar-logout"
             onClick={logout}
-            title={collapsed ? 'Logout' : undefined}
+            title={effectiveCollapsed ? 'Logout' : undefined}
             aria-label="Logout"
             style={{
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              gap: '0.5rem', width: '100%', padding: collapsed ? '0.65rem 0' : '0.55rem 0.625rem', borderRadius: 8,
+              gap: '0.5rem', width: '100%', padding: effectiveCollapsed ? '0.65rem 0' : '0.55rem 0.625rem', borderRadius: 8,
               background: 'rgb(193, 52, 52)', border: '1px solid rgba(255,255,255,0.08)',
               cursor: 'pointer', color: '#fff', fontSize: FONT_SIZES.body, fontWeight: 600,
               transition: 'background 0.12s, color 0.12s',
             }}
           >
-            <LogOut size={collapsed ? 20 : 15} />
-            {!collapsed && <span className="sidebar-label">Logout</span>}
+            <LogOut size={effectiveCollapsed ? 20 : 15} />
+            {!effectiveCollapsed && <span className="sidebar-label">Logout</span>}
           </button>
         </div>
 
